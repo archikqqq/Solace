@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Открытый VPN-клиент Solace для Android на базе Xray Core. Подключайтесь к своему серверу и управляйте профилями и подписками.">
+  <meta name="theme-color" content="#131314">
+  <title>Solace | VPN-клиент для Android</title>
+  <link rel="icon" href="./solace.svg" type="image/svg+xml">
+  <script>
+    try {
+      if (localStorage.getItem('solace-theme') === 'light') document.documentElement.dataset.theme = 'light';
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./script.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 14.3A8.5 8.5 0 0 1 9.7 3.4a8.6 8.6 0 1 0 11 10.9Z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2.5v9m5.2-6.2a8 8 0 1 1-10.4 0"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.1M7 16.5h.1m4-.1h6m-6-9h6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="10" cy="18" r="2" fill="var(--surface)"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6M19 14v6m-3-3h6"/></symbol>
+    <symbol id="i-widgets" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="3"/><rect x="3" y="13" width="8" height="8" rx="3"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="m10 13 4-4m-6 7-1 1a3.5 3.5 0 0 1-5-5l4-4a3.5 3.5 0 0 1 5 0m2 8a3.5 3.5 0 0 0 5 0l4-4a3.5 3.5 0 0 0-5-5l-1 1" transform="translate(0 -1)"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0m-15 4a9 9 0 0 1 12 0m-9 4a4.5 4.5 0 0 1 6 0m-3 3h.01"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 10v4m-16-2h9"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .8a11.2 11.2 0 0 0-3.54 21.82c.56.1.77-.24.77-.54l-.02-2.1c-3.13.68-3.79-1.33-3.79-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.71.08-.7.08-.7 1.13.08 1.73 1.15 1.73 1.15 1 1.71 2.62 1.22 3.26.94.1-.72.39-1.22.71-1.5-2.5-.28-5.13-1.25-5.13-5.55 0-1.23.44-2.23 1.15-3.02-.12-.28-.5-1.43.11-2.97 0 0 .94-.3 3.08 1.15a10.66 10.66 0 0 1 5.6 0c2.14-1.45 3.08-1.15 3.08-1.15.61 1.54.23 2.69.11 2.97.71.79 1.14 1.79 1.14 3.02 0 4.31-2.63 5.27-5.14 5.55.4.35.76 1.03.76 2.08l-.01 3.08c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></symbol>
+    <symbol id="i-telegram" viewBox="0 0 24 24"><path d="m3 11 18-7-4 16-5-4-3 3v-6l8-6-10 6z"/></symbol>
+    <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M14 3v13a4 4 0 1 1-4-4m4-9a6 6 0 0 0 6 6"/></symbol>
+  </svg>
+
+  <header class="toolbar">
+    <a class="brand" href="#top"><img src="./solace.svg" width="36" height="36" alt="">Solace</a>
+    <nav class="navigation" aria-label="Навигация">
+      <a href="#features">Возможности</a>
+      <a href="#internals">Под капотом</a>
+      <a href="#community">Сообщество</a>
+    </nav>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Светлая тема" aria-pressed="false" hidden>
+      <svg class="icon theme-dark" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="icon theme-light" aria-hidden="true"><use href="#i-sun"/></svg>
+      <span class="theme-dark">Тёмная</span><span class="theme-light">Светлая</span>
+    </button>
+  </header>
+
+  <main class="wrap" id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <img class="hero-logo" src="./solace.svg" width="108" height="108" alt="Логотип Solace">
+        <h1 id="hero-title">Ваш VPN.<br>Ваш сервер.</h1>
+        <p class="hero-description">Открытый VPN-клиент для Android с ядром Xray.</p>
+        <div class="hero-actions">
+          <a class="button primary" id="download" href="https://github.com/archikqqq/Solace/releases/latest">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Скачать APK
+          </a>
+          <a class="button secondary" href="https://github.com/archikqqq/Solace">
+            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Исходный код
+          </a>
+        </div>
+        <p class="release-meta"><span id="release-meta" hidden></span><span>Android 10+ / ARM64</span></p>
+      </div>
+
+      <figure class="demo">
+        <div class="demo-stage">
+          <div class="phone" id="phone" data-state="disconnected" aria-label="Демонстрационный экран Solace на Google Pixel">
+            <div class="phone-screen">
+              <div class="system-bar" aria-hidden="true">
+                <span>9:41</span><span class="camera"></span>
+                <span class="system-icons"><svg class="icon"><use href="#i-wifi"/></svg><svg class="icon"><use href="#i-battery"/></svg></span>
+              </div>
+              <div class="phone-content">
+                <div class="phone-brand"><img src="./solace.svg" width="28" height="28" alt="">Solace</div>
+                <p class="greeting">Добрый день!</p>
+                <div class="status" id="demo-status" role="status">Отключено</div>
+                <div class="connection">
+                  <button class="power" id="demo-power" type="button" aria-label="Подключить VPN в демо" disabled>
+                    <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>
+                  </button>
+                  <div class="connection-copy">
+                    <p id="demo-title">Подключитесь к свободному интернету</p>
+                    <p id="demo-hint">Нажмите кнопку для подключения</p>
+                  </div>
+                  <div class="wave-slot">
+                    <div class="wave" id="demo-wave" role="progressbar" aria-label="Изменение состояния VPN" hidden>
+                      <svg viewBox="0 0 200 16" aria-hidden="true">
+                        <path class="wave-track" d="M3 8h194"/>
+                        <path class="wave-line" d="M-32 8q8-8 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0"/>
+                      </svg>
+                    </div>
+                  </div>
+                </div>
+                <div class="server">
+                  <p>Текущий сервер</p>
+                  <div class="server-profile">
+                    <span class="server-icon"><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg></span>
+                    <div><strong>Демо-сервер</strong><span>VLESS</span></div>
+                  </div>
+                  <dl class="telemetry">
+                    <div><dt>Пинг</dt><dd id="demo-ping">Нет данных</dd></div>
+                    <div><dt>Загрузка</dt><dd id="demo-speed">Нет данных</dd></div>
+                  </dl>
+                </div>
+                <div class="phone-dock" aria-hidden="true">
+                  <span class="dock-current"><svg class="icon"><use href="#i-home"/></svg>Главная</span>
+                  <span><svg class="icon"><use href="#i-server"/></svg></span>
+                  <span><svg class="icon"><use href="#i-settings"/></svg></span>
+                </div>
+              </div>
+              <div class="gesture" aria-hidden="true"></div>
+            </div>
+          </div>
+        </div>
+        <figcaption>Интерактивное демо. Подключение и показатели условные.</figcaption>
+      </figure>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <h2 id="features-title">Возможности</h2>
+      <div class="bento">
+        <article class="tile protocols">
+          <svg class="icon feature-icon" aria-hidden="true"><use href="#i-link"/></svg>
+          <h3>Подключайте свои профили</h3>
+          <p>Импортируйте ссылки из буфера обмена, JSON-конфигурации Xray или подписки HTTP(S). Списки работают и в Base64.</p>
+          <ul class="protocol-list" aria-label="Поддерживаемые протоколы подключения">
+            <li>VLESS</li><li>VMess</li><li>Trojan</li><li>Shadowsocks</li><li>WireGuard</li><li>Hysteria2</li>
+          </ul>
+        </article>
+        <article class="tile routing">
+          <svg class="icon feature-icon" aria-hidden="true"><use href="#i-route"/></svg>
+          <h3>Выбирайте маршрут</h3>
+          <p>Для профилей из ссылок можно отправлять трафик к российским сайтам и сервисам напрямую. Локальные адреса идут напрямую в обоих режимах.</p>
+        </article>
+        <article class="tile shortcuts">
+          <svg class="icon feature-icon" aria-hidden="true"><use href="#i-widgets"/></svg>
+          <h3>Включайте VPN из шторки</h3>
+          <p>Плитка быстрых настроек и виджет на домашнем экране показывают состояние VPN и переключают подключение.</p>
+        </article>
+        <article class="tile appearance">
+          <svg class="icon feature-icon" aria-hidden="true"><use href="#i-sun"/></svg>
+          <h3>Плавные переходы и цвета обоев</h3>
+          <p>Пружинные анимации, тактильный отклик и светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section internals" id="internals" aria-labelledby="internals-title">
+      <h2 id="internals-title">Под капотом</h2>
+      <article class="pipeline">
+        <h3>Как трафик проходит через Solace</h3>
+        <ol class="pipeline-steps">
+          <li><strong>Android VpnService</strong><span>Создаёт TUN-интерфейс</span></li>
+          <li><strong>HEV Socks5 Tunnel</strong><span>Передаёт трафик в локальный SOCKS5</span></li>
+          <li><strong>libXray</strong><span>Маршрутизирует трафик и подключается к серверу</span></li>
+        </ol>
+      </article>
+      <dl class="facts">
+        <div><dt>Нативный интерфейс</dt><dd>Kotlin, Jetpack Compose и Material 3 Expressive с вариативным Inter.</dd></div>
+        <div><dt>Профили и подписки</dt><dd>DataStore хранит профили и настройки на устройстве. WorkManager обновляет подписки в фоне.</dd></div>
+        <div><dt>Пинг через прокси</dt><dd>Задержка измеряется через активное SOCKS5-подключение выбранного профиля.</dd></div>
+        <div><dt>Разрешения и аналитика</dt><dd>В коде приложения нет SDK аналитики и трекеров. Манифест запрашивает интернет, уведомления и разрешения для фоновой работы VPN.</dd></div>
+      </dl>
+    </section>
+
+    <section class="section community" id="community" aria-labelledby="community-title">
+      <h2 id="community-title">Сообщество</h2>
+      <ul class="community-links">
+        <li><a class="button chip" href="https://github.com/archikqqq/Solace"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg>GitHub</a></li>
+        <li><a class="button chip" href="https://t.me/archikqqq"><svg class="icon" aria-hidden="true"><use href="#i-telegram"/></svg>Telegram</a></li>
+        <li><a class="button chip" href="https://www.tiktok.com/@archikqqq"><svg class="icon" aria-hidden="true"><use href="#i-tiktok"/></svg>TikTok</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <a class="brand" href="#top"><img src="./solace.svg" width="36" height="36" alt="">Solace</a>
+    <span>VPN-клиент для Android</span>
+  </footer>
+</body>
+</html>
