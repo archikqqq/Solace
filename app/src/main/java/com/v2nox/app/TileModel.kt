@@ -5,20 +5,19 @@ import android.service.quicksettings.Tile
 data class TileModel(
     val state: Int,
     val subtitle: String?,
-    val iconRes: Int,
 )
 
 fun tileModelFor(state: VpnState, serverName: String?): TileModel = when (state) {
     VpnState.DISCONNECTED -> TileModel(
-        Tile.STATE_INACTIVE, serverName ?: "Выберите сервер", R.drawable.ic_tile_off,
+        Tile.STATE_INACTIVE, serverName ?: "Выберите сервер",
     )
     VpnState.CONNECTING -> TileModel(
-        Tile.STATE_ACTIVE, "Подключение…", R.drawable.ic_tile_on,
+        Tile.STATE_ACTIVE, "Подключение…",
     )
     VpnState.CONNECTED -> TileModel(
-        Tile.STATE_ACTIVE, serverName, R.drawable.ic_tile_on,
+        Tile.STATE_ACTIVE, serverName,
     )
     VpnState.STOPPING -> TileModel(
-        Tile.STATE_INACTIVE, "Отключение…", R.drawable.ic_tile_off,
+        Tile.STATE_INACTIVE, "Отключение…",
     )
 }

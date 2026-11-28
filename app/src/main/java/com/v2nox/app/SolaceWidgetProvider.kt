@@ -78,7 +78,6 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_server, serverName ?: context.getString(R.string.widget_no_server))
                 setTextColor(R.id.widget_status, foreground)
                 setTextColor(R.id.widget_server, foreground)
-                setInt(R.id.widget_logo, "setColorFilter", foreground)
                 setInt(R.id.widget_power, "setBackgroundResource", if (connected) R.drawable.widget_power_active else R.drawable.widget_power)
                 setInt(R.id.widget_power, "setColorFilter", context.getColor(if (connected) R.color.widget_on_primary else R.color.widget_on_primary_container))
                 setContentDescription(R.id.widget_power, context.getString(

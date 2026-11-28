@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -52,7 +51,6 @@ internal fun Dashboard(
                     painter = painterResource(R.drawable.solace_icon),
                     contentDescription = null,
                     modifier = Modifier.size(32.dp),
-                    colorFilter = ColorFilter.tint(scheme.onSurface),
                 )
                 Text("Solace", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
             }

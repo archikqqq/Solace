@@ -32,7 +32,7 @@ class V2NoxTileService : TileService() {
                 val tile = qsTile ?: return@collect
                 tile.label = getString(R.string.tile_label)
                 tile.state = model.state
-                tile.icon = Icon.createWithResource(this@V2NoxTileService, model.iconRes)
+                tile.icon = Icon.createWithResource(this@V2NoxTileService, R.drawable.solace_icon_monochrome)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     tile.subtitle = model.subtitle
                 }

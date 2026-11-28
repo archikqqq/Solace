@@ -162,7 +162,7 @@ internal fun SettingsScreen(modifier: Modifier = Modifier) {
                                     try {
                                         context.getSystemService(StatusBarManager::class.java).requestAddTileService(
                                             ComponentName(context, V2NoxTileService::class.java), "Solace",
-                                            Icon.createWithResource(context, R.drawable.ic_tile_off), context.mainExecutor,
+                                            Icon.createWithResource(context, R.drawable.solace_icon_monochrome), context.mainExecutor,
                                         ) { result ->
                                             tileRequestPending = false
                                             tileResult = when (result) {

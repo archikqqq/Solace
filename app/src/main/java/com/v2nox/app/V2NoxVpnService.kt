@@ -258,7 +258,7 @@ class V2NoxVpnService : VpnService() {
             )
         }
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(applicationInfo.icon)
+            .setSmallIcon(R.drawable.solace_icon_monochrome)
             .setContentTitle("Solace")
             .setContentText(status)
             .setOngoing(true)

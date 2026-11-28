@@ -10,7 +10,7 @@ class TileModelTest {
     @Test
     fun disconnectedShowsSelectedServerOrPrompt() {
         assertEquals(
-            TileModel(Tile.STATE_INACTIVE, "Сервер", R.drawable.ic_tile_off),
+            TileModel(Tile.STATE_INACTIVE, "Сервер"),
             tileModelFor(VpnState.DISCONNECTED, "Сервер"),
         )
         assertEquals("Выберите сервер", tileModelFor(VpnState.DISCONNECTED, null).subtitle)
@@ -20,7 +20,7 @@ class TileModelTest {
     fun connectingIsActiveWithProgressSubtitle() {
         for (name in listOf("Сервер", null)) {
             assertEquals(
-                TileModel(Tile.STATE_ACTIVE, "Подключение…", R.drawable.ic_tile_on),
+                TileModel(Tile.STATE_ACTIVE, "Подключение…"),
                 tileModelFor(VpnState.CONNECTING, name),
             )
         }
@@ -29,7 +29,7 @@ class TileModelTest {
     @Test
     fun connectedIsActiveWithServerName() {
         assertEquals(
-            TileModel(Tile.STATE_ACTIVE, "Сервер", R.drawable.ic_tile_on),
+            TileModel(Tile.STATE_ACTIVE, "Сервер"),
             tileModelFor(VpnState.CONNECTED, "Сервер"),
         )
         assertNull(tileModelFor(VpnState.CONNECTED, null).subtitle)
@@ -39,7 +39,7 @@ class TileModelTest {
     fun stoppingIsInactiveWithProgressSubtitle() {
         for (name in listOf("Сервер", null)) {
             assertEquals(
-                TileModel(Tile.STATE_INACTIVE, "Отключение…", R.drawable.ic_tile_off),
+                TileModel(Tile.STATE_INACTIVE, "Отключение…"),
                 tileModelFor(VpnState.STOPPING, name),
             )
         }

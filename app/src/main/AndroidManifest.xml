@@ -34,7 +34,7 @@
             android:exported="true"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:label="@string/tile_label"
-            android:icon="@drawable/ic_tile_off">
+            android:icon="@drawable/solace_icon_monochrome">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>

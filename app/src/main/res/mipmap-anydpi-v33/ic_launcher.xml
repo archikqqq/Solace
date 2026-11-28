@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
-    <foreground><inset android:drawable="@drawable/solace_icon" android:inset="8.64dp" /></foreground>
-    <monochrome android:drawable="@drawable/solace_icon" />
+    <foreground android:drawable="@drawable/solace_icon" />
+    <monochrome>
+        <inset android:drawable="@drawable/solace_icon_monochrome" android:inset="30dp" />
+    </monochrome>
 </adaptive-icon>

@@ -5,16 +5,12 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M34.2,54 a19.8,19.8 0 1,0 39.6,0 a19.8,19.8 0 1,0 -39.6,0 Z"
-        android:strokeColor="#1C1B1F"
-        android:strokeWidth="4.32" />
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-20">
-        <path
-            android:pathData="M23.4,54 a30.6,8.64 0 1,0 61.2,0 a30.6,8.64 0 1,0 -61.2,0 Z"
-            android:strokeColor="#1C1B1F"
-            android:strokeWidth="4.32" />
-    </group>
+        android:fillColor="@color/ic_launcher_background"
+        android:pathData="M54,0 A54,54 0 1,1 54,108 A54,54 0 1,1 54,0 Z" />
+    <path
+        android:fillColor="#282A2C"
+        android:pathData="M40.0009 31.6014C50.0518 21.5504 66.3477 21.5504 76.3986 31.6014C86.4496 41.6524 86.4496 57.9482 76.3986 67.9991L67.9991 76.3986C57.9482 86.4496 41.6523 86.4496 31.6014 76.3986C21.5504 66.3477 21.5504 50.0518 31.6014 40.0009L40.0009 31.6014Z" />
+    <path
+        android:fillColor="#E3E3E3"
+        android:pathData="M54 69C50.53 68.12 47.66 66.125 45.39 63.015C43.12 59.905 41.99 56.45 42 52.65V43.5L54 39L66 43.5V52.65C66 56.45 64.87 59.905 62.61 63.015C60.35 66.125 57.48 68.12 54 69ZM54 65.85C56.43 65.1 58.455 63.62 60.075 61.41C61.695 59.2 62.645 56.73 62.925 54H54V42.195L45 45.57V52.65C45 52.93 45 53.155 45 53.325C45 53.505 45.025 53.73 45.075 54H54V65.85Z" />
 </vector>

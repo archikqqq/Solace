@@ -1,5 +1,7 @@
 # Solace
 
+![Иконка Solace](Solace_icon.svg)
+
 Solace — VPN- и прокси-клиент для Android на базе libXray (Xray Core) с поддержкой формата ссылок v2rayNG. Интерфейс построен на Material Design 3 Expressive и поддерживает динамические цвета Material You на Android 12 и новее.
 
 ## Скачать APK
