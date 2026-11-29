@@ -52,23 +52,25 @@
   <main class="wrap" id="top">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <img class="hero-logo" src="./solace.svg" width="108" height="108" alt="Логотип Solace">
-        <h1 id="hero-title">Ваш VPN.<br>Ваш сервер.</h1>
-        <p class="hero-description">Открытый VPN-клиент для Android с ядром Xray.</p>
-        <div class="hero-actions">
-          <a class="button primary" id="download" href="https://github.com/archikqqq/Solace/releases/latest">
-            <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Скачать APK
-          </a>
-          <a class="button secondary" href="https://github.com/archikqqq/Solace">
-            <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Исходный код
-          </a>
+        <img class="hero-logo" src="./solace.svg" width="108" height="108" alt="">
+        <h1 id="hero-title">Solace<br>VPN для Android</h1>
+        <p class="hero-description">Подключайтесь к своему серверу или добавьте подписку. В основе Solace — ядро Xray.</p>
+        <div class="hero-download">
+          <div class="hero-actions">
+            <a class="button primary" id="download" href="https://github.com/archikqqq/Solace/releases/latest">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Скачать APK
+            </a>
+            <a class="button secondary" href="https://github.com/archikqqq/Solace">
+              <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Исходный код
+            </a>
+          </div>
+          <p class="release-meta"><span>Android 10+ / ARM64</span><span id="release-meta" hidden></span></p>
         </div>
-        <p class="release-meta"><span id="release-meta" hidden></span><span>Android 10+ / ARM64</span></p>
       </div>
 
       <figure class="demo">
         <div class="demo-stage">
-          <div class="phone" id="phone" data-state="disconnected" aria-label="Демонстрационный экран Solace на Google Pixel">
+          <div class="phone" id="phone" data-state="disconnected" role="group" aria-label="Демонстрационный экран Solace на Google Pixel">
             <div class="phone-screen">
               <div class="system-bar" aria-hidden="true">
                 <span>9:41</span><span class="camera"></span>
@@ -76,21 +78,23 @@
               </div>
               <div class="phone-content">
                 <div class="phone-brand"><img src="./solace.svg" width="28" height="28" alt="">Solace</div>
-                <p class="greeting">Добрый день!</p>
+                <p class="phone-title">Подключение</p>
                 <div class="status" id="demo-status" role="status">Отключено</div>
                 <div class="connection">
                   <button class="power" id="demo-power" type="button" aria-label="Подключить VPN в демо" disabled>
                     <svg class="icon" aria-hidden="true"><use href="#i-power"/></svg>
                   </button>
                   <div class="connection-copy">
-                    <p id="demo-title">Подключитесь к свободному интернету</p>
-                    <p id="demo-hint">Нажмите кнопку для подключения</p>
+                    <p id="demo-title">Подключить VPN</p>
+                    <p id="demo-hint">Нажмите кнопку питания</p>
                   </div>
                   <div class="wave-slot">
                     <div class="wave" id="demo-wave" role="progressbar" aria-label="Изменение состояния VPN" hidden>
                       <svg viewBox="0 0 200 16" aria-hidden="true">
-                        <path class="wave-track" d="M3 8h194"/>
-                        <path class="wave-line" d="M-32 8q8-8 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0"/>
+                        <path class="wave-track" d="M3 8h25m144 0h25"/>
+                        <svg x="36" width="128" height="16" viewBox="36 0 128 16">
+                          <path class="wave-line" d="M4 8q8-8 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0"/>
+                        </svg>
                       </svg>
                     </div>
                   </div>
@@ -116,7 +120,7 @@
             </div>
           </div>
         </div>
-        <figcaption>Интерактивное демо. Подключение и показатели условные.</figcaption>
+        <figcaption>Демо на Pixel с имитацией подключения и скорости</figcaption>
       </figure>
     </section>
 
@@ -144,7 +148,7 @@
         <article class="tile appearance">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-sun"/></svg>
           <h3>Плавные переходы и цвета обоев</h3>
-          <p>Пружинные анимации, тактильный отклик и светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
+          <p>Пружинные анимации, тактильный отклик, светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
         </article>
       </div>
     </section>

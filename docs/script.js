@@ -24,7 +24,7 @@ async function loadRelease() {
   try {
     const response = await fetch('https://api.github.com/repos/archikqqq/Solace/releases/latest', {
       headers: { Accept: 'application/vnd.github+json' },
-      signal: AbortSignal.timeout(6500),
+      signal: AbortSignal.timeout?.(6500),
     });
     if (!response.ok) return;
 
@@ -62,7 +62,7 @@ const ping = document.querySelector('#demo-ping');
 const speed = document.querySelector('#demo-speed');
 
 const states = {
-  disconnected: ['Отключено', 'Подключитесь к свободному интернету', 'Нажмите кнопку для подключения'],
+  disconnected: ['Отключено', 'Подключить VPN', 'Нажмите кнопку питания'],
   connecting: ['Подключение…', 'Создаём защищённое соединение', 'Это займёт немного времени'],
   connected: ['Защищено', 'Вы под защитой', 'Нажмите, чтобы отключить VPN'],
   stopping: ['Отключение…', 'Завершаем соединение', 'Это займёт немного времени'],
