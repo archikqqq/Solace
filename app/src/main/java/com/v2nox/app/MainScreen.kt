@@ -38,15 +38,16 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
         ) { padding ->
-            val screenModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+            val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
+                .padding(padding).consumeWindowInsets(padding)
             when (destination) {
                 MainDestination.Home -> Dashboard(
                     state = state,
                     onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
-                    onServers = { tabHaptic(view); destination = MainDestination.Servers },
-                    onPing = { contextHaptic(view); viewModel.refreshPing(state.activeConfig) },
+                    onServers = { destination = MainDestination.Servers },
+                    onPing = { contextHaptic(view); viewModel.refreshPing() },
                     onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                     modifier = screenModifier,
                 )
@@ -55,7 +56,6 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     onSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                     onDelete = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.deleteConfig(it) },
                     onRename = viewModel::renameConfig,
-                    onPingAll = viewModel::refreshAllPings,
                     onImport = viewModel::importFromClipboard,
                     onAddSubscription = viewModel::addSubscription,
                     onRefreshSubscription = viewModel::refreshSubscription,

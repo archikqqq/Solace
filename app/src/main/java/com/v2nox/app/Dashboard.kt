@@ -1,6 +1,5 @@
 package com.v2nox.app
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,15 +10,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -40,22 +38,12 @@ internal fun Dashboard(
     val scheme = MaterialTheme.colorScheme
     val busy = state.vpnState == VpnState.CONNECTING || state.vpnState == VpnState.STOPPING
     Column(
-        modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .navigationBarsPadding().verticalScroll(rememberScrollState())
+        modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
             .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = FloatingDockContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Image(
-                    painter = painterResource(R.drawable.solace_icon),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                )
-                Text("Solace", style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
-            }
-            Spacer(Modifier.height(8.dp))
-            Text(rememberDashboardGreeting(), style = MaterialTheme.typography.headlineSmall)
+            Text(rememberDashboardGreeting(), style = MaterialTheme.typography.headlineMedium)
             Spacer(Modifier.height(12.dp))
             ConnectionStatus(state.vpnState)
         }
@@ -85,10 +73,15 @@ internal fun Dashboard(
         )
         if (busy) {
             Spacer(Modifier.height(16.dp))
-            ExpressiveWavyIndicator(modifier = Modifier.widthIn(max = 220.dp))
+            LinearWavyProgressIndicator(Modifier.width(180.dp))
         }
         Spacer(Modifier.height(32.dp))
-        CurrentServerCard(state, onServers, onPing, Modifier.widthIn(max = 520.dp))
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+            CurrentServerCard(state.activeConfig, onServers)
+            if (state.activeConfig != null) {
+                PingAction(state, onPing, Modifier.padding(top = 8.dp))
+            }
+        }
         if (state.savedConfigs.size > 1) {
             Spacer(Modifier.height(16.dp))
             QuickServerRow(state, onQuickSelect, Modifier.widthIn(max = 520.dp).fillMaxWidth())
@@ -134,12 +127,10 @@ private fun ExpressivePowerButton(state: VpnState, onToggle: () -> Unit) {
         ExpressiveConnectButton(
             isConnected = connected,
             isConnecting = busy,
-            // Блокировка повторного нажатия во время переходного состояния (как было enabled = !busy).
-            onClick = { if (!busy) onToggle() },
+            onClick = onToggle,
             size = 152.dp,
             modifier = Modifier.semantics {
                 contentDescription = if (connected) "Отключить VPN" else "Подключить VPN"
-                if (busy) disabled()
             },
             icon = {
                 Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(46.dp))
@@ -149,12 +140,9 @@ private fun ExpressivePowerButton(state: VpnState, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun CurrentServerCard(state: MainUiState, onServers: () -> Unit, onPing: () -> Unit, modifier: Modifier = Modifier) {
-    val server = state.activeConfig
-    val ping = server?.let { state.pingResults[it.id] }
-    val pinging = server != null && state.pingingServerId == server.id
+private fun CurrentServerCard(server: ServerConfig?, onServers: () -> Unit) {
     ExpressiveCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         onClick = onServers,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         contentPadding = PaddingValues(20.dp),
@@ -169,29 +157,39 @@ private fun CurrentServerCard(state: MainUiState, onServers: () -> Unit, onPing:
                 Text(server?.name ?: "Выберите сервер", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(server?.protocol ?: "Добавьте профиль для подключения", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Открыть серверы", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (server != null) {
-            Spacer(Modifier.height(12.dp))
-            ExpressiveStatusPill(
-                label = when {
-                    pinging -> "Проверяем пинг…"
-                    ping == null -> "Проверить пинг"
-                    ping < 0 -> "Недоступен · Повторить"
-                    else -> "Пинг · $ping мс"
-                },
-                tone = when {
-                    pinging || ping == null -> PillTone.Neutral
-                    ping < 0 -> PillTone.Error
-                    ping < 200 -> PillTone.Good
-                    else -> PillTone.Warning
-                },
-                // Во время проверки пинга нажатие отключено (как было enabled = pingingServerId != id).
-                onClick = if (pinging) null else onPing,
-            )
-            if (pinging) {
-                Spacer(Modifier.height(12.dp))
-                ExpressiveWavyIndicator()
+    }
+}
+
+@Composable
+private fun PingAction(state: MainUiState, onPing: () -> Unit, modifier: Modifier = Modifier) {
+    val server = state.activeConfig ?: return
+    val pinging = state.pingingServerId == server.id
+    val ping = state.pingResults[server.id]
+    val connected = state.vpnState == VpnState.CONNECTED
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FilledTonalButton(onClick = onPing, enabled = connected && state.pingingServerId == null) {
+            Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(if (pinging) "Проверяем пинг…" else "Проверить пинг")
+        }
+        if (pinging) {
+            LinearWavyProgressIndicator(Modifier.width(120.dp))
+        } else {
+            val result = when {
+                !connected -> "Для замера подключите VPN"
+                ping == null -> null
+                ping < 0 -> "Замер недоступен для этого профиля"
+                else -> "Пинг · $ping мс"
+            }
+            if (result != null) {
+                Text(
+                    result,
+                    Modifier.padding(start = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

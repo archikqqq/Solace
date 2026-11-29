@@ -1,8 +1,6 @@
 package com.v2nox.app
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,7 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -37,6 +34,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.v2nox.app.ui.theme.SolaceMotion
 
 /**
  * Карточка сервера/профиля в списке [ProfilesScreen]. Структура как в обычном списке:
@@ -51,9 +49,10 @@ internal fun ProfileCard(
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
         if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
-        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "profile selection",
+        SolaceMotion.defaultEffectsSpec(), label = "profile selection",
     )
-    val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent, spring(), label = "profile outline")
+    val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent,
+        SolaceMotion.defaultEffectsSpec(), label = "profile outline")
     val details = remember(config) { profileBadges(config) }
     val ping = when {
         pinging -> "Проверяем…" to scheme.onSurfaceVariant
@@ -85,8 +84,10 @@ internal fun ProfileCard(
                         }
                     }
                 }
-                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.Edit, "Переименовать ${config.name}") }
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) { Icon(Icons.Rounded.DeleteOutline, "Удалить ${config.name}") }
+                Row {
+                    IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Переименовать ${config.name}") }
+                    IconButton(onClick = onDelete) { Icon(Icons.Rounded.DeleteOutline, "Удалить ${config.name}") }
+                }
             }
         }
     }

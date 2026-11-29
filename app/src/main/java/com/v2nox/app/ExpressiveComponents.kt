@@ -4,7 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import com.v2nox.app.ui.theme.SolaceMotion
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -12,7 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -53,25 +52,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme.typography
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.PI
 
 // ---------------------------------------------------------------------------
 // Motion adapter поверх SolaceMotion (Theme.kt).
@@ -79,27 +67,25 @@ import kotlin.math.PI
 //   press    — мгновенный отклик на нажатие (scale)      -> fastSpatial
 //   morph    — морфинг формы / скругления (Dp)            -> defaultSpatial
 //   color    — смена цветов контейнера и контента         -> defaultEffects
-//   progress — плавное движение прогресса волны           -> slowSpatial
 // ---------------------------------------------------------------------------
 private object SolaceExpressiveMotion {
-    val press: FiniteAnimationSpec<Float> = SolaceMotion.fastSpatial()
-    val morph: FiniteAnimationSpec<Dp> = SolaceMotion.defaultSpatial()
-    val color: FiniteAnimationSpec<Color> = SolaceMotion.defaultEffects()
-    val progress: FiniteAnimationSpec<Float> = SolaceMotion.slowSpatial()
+    val press: FiniteAnimationSpec<Float> = SolaceMotion.fastSpatialSpec()
+    val morph: FiniteAnimationSpec<Dp> = SolaceMotion.defaultSpatialSpec()
+    val color: FiniteAnimationSpec<Color> = SolaceMotion.defaultEffectsSpec()
 }
 
 // ---------------------------------------------------------------------------
-// Haptics helpers: LongPress — основные действия, TextHandleMove — выбор/переключение.
+// Тактильный отклик на действия и выбор.
 // ---------------------------------------------------------------------------
 private fun HapticFeedback.actionTick() =
-    performHapticFeedback(HapticFeedbackType.LongPress)
+    performHapticFeedback(HapticFeedbackType.Confirm)
 
 private fun HapticFeedback.selectionTick() =
-    performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    performHapticFeedback(HapticFeedbackType.SegmentTick)
 
 // ===========================================================================
 // 1. ExpressiveConnectButton
-// Круг в покое <-> squircle при подключении/активности, пружинное сжатие
+// Круг в покое, скруглённый квадрат при подключении, пружинное сжатие
 // при нажатии и пульсация при connecting.
 // ===========================================================================
 @Composable
@@ -111,7 +97,6 @@ fun ExpressiveConnectButton(
     size: Dp = 128.dp,
     icon: @Composable () -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
     val cs = MaterialTheme.colorScheme
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -123,7 +108,11 @@ fun ExpressiveConnectButton(
         label = "connectPressScale"
     )
     val corner by animateDpAsState(
-        targetValue = if (active) 36.dp else size / 2f,
+        targetValue = when {
+            pressed -> 28.dp
+            active -> 36.dp
+            else -> size / 2f
+        },
         animationSpec = SolaceExpressiveMotion.morph,
         label = "connectCorner"
     )
@@ -146,31 +135,30 @@ fun ExpressiveConnectButton(
         label = "connectContent"
     )
 
-    val infinite = rememberInfiniteTransition(label = "connectPulse")
-    val pulseScale by infinite.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.18f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "connectPulseScale"
-    )
-    val pulseAlpha by infinite.animateFloat(
-        initialValue = 0.5f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "connectPulseAlpha"
-    )
-
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         if (isConnecting) {
+            val infinite = rememberInfiniteTransition(label = "connectPulse")
+            val pulseScale by infinite.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.18f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "connectPulseScale"
+            )
+            val pulseAlpha by infinite.animateFloat(
+                initialValue = 0.5f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(900, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "connectPulseAlpha"
+            )
             Box(
                 Modifier
                     .size(size)
@@ -189,109 +177,14 @@ fun ExpressiveConnectButton(
                     interactionSource = source,
                     indication = LocalIndication.current,
                     role = Role.Button,
-                    onClick = {
-                        haptic.actionTick()
-                        onClick()
-                    }
+                    enabled = !isConnecting,
+                    onClick = onClick,
                 ),
             contentAlignment = Alignment.Center
         ) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
                 icon()
             }
-        }
-    }
-}
-
-// ===========================================================================
-// 2. ExpressiveWavyIndicator
-// Волнистый индикатор на Canvas. progress == null -> indeterminate.
-// ===========================================================================
-@Composable
-fun ExpressiveWavyIndicator(
-    modifier: Modifier = Modifier,
-    progress: Float? = null,
-    color: Color = MaterialTheme.colorScheme.primary,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    amplitude: Dp = 4.dp,
-    wavelength: Dp = 36.dp,
-    strokeWidth: Dp = 6.dp,
-) {
-    val tau = (2 * PI).toFloat()
-
-    val infinite = rememberInfiniteTransition(label = "wavyPhase")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = tau,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wavyPhaseValue"
-    )
-
-    // Для indeterminate: «голова» волны ходит туда-обратно.
-    val sweep by infinite.animateFloat(
-        initialValue = 0.2f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wavySweep"
-    )
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress?.coerceIn(0f, 1f) ?: 1f,
-        animationSpec = SolaceExpressiveMotion.progress,
-        label = "wavyProgress"
-    )
-
-    val fraction = if (progress == null) sweep else animatedProgress
-
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(amplitude * 2f + strokeWidth)
-            .semantics {
-                progressBarRangeInfo = if (progress != null) {
-                    ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f)
-                } else {
-                    ProgressBarRangeInfo.Indeterminate
-                }
-            }
-    ) {
-        val ampPx = amplitude.toPx()
-        val waveLenPx = wavelength.toPx()
-        val strokePx = strokeWidth.toPx()
-        val midY = size.height / 2f
-        val endX = size.width * fraction
-        val stroke = Stroke(width = strokePx, cap = StrokeCap.Round, join = StrokeJoin.Round)
-
-        // Трек (нешироко прогресс) — прямая линия.
-        if (endX < size.width) {
-            drawLine(
-                color = trackColor,
-                start = Offset(endX, midY),
-                end = Offset(size.width, midY),
-                strokeWidth = strokePx,
-                cap = StrokeCap.Round
-            )
-        }
-
-        // Активная волна от 0 до endX.
-        if (endX > 0f) {
-            val path = Path()
-            path.moveTo(0f, midY + ampPx * sin(phase))
-            var x = 0f
-            val step = 2f
-            while (x < endX) {
-                val nx = min(x + step, endX)
-                val y = midY + ampPx * sin((nx / waveLenPx) * tau + phase)
-                path.lineTo(nx, y)
-                x = nx
-            }
-            drawPath(path = path, color = color, style = stroke)
         }
     }
 }
@@ -471,15 +364,15 @@ fun ExpressiveSwitchRow(
             .scale(scale)
             .clip(shape)
             .background(bg)
-            .selectable(
-                selected = checked,
+            .toggleable(
+                value = checked,
                 interactionSource = source,
                 indication = LocalIndication.current,
                 enabled = enabled,
                 role = Role.Switch,
-                onClick = {
+                onValueChange = {
                     haptic.selectionTick()
-                    onCheckedChange(!checked)
+                    onCheckedChange(it)
                 }
             )
             .padding(horizontal = 16.dp, vertical = 14.dp),
@@ -516,7 +409,7 @@ fun ExpressiveSwitchRow(
 
         Spacer(Modifier.width(12.dp))
 
-        // onCheckedChange = null: переключение обрабатывает вся строка (selectable).
+        // onCheckedChange = null: переключение обрабатывает вся строка.
         Switch(
             checked = checked,
             onCheckedChange = null,

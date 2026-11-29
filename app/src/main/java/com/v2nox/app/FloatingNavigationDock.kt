@@ -79,18 +79,17 @@ internal fun FloatingNavigationDock(selected: MainDestination, onSelect: (MainDe
 
 @Composable
 private fun NavigationPill(selected: MainDestination, showLabel: Boolean, onSelect: (MainDestination) -> Unit) {
-    Surface(
-        modifier = Modifier.height(DockHeight),
+    HorizontalFloatingToolbar(
+        expanded = true,
+        contentPadding = PaddingValues(8.dp),
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
-        shadowElevation = 8.dp,
+        colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
+            toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
+        expandedShadowElevation = 8.dp,
     ) {
         Row(
-            Modifier
-                .fillMaxHeight()
-                .padding(horizontal = 8.dp)
-                .selectableGroup(),
+            Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -128,17 +127,17 @@ private fun DockTab(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) DockPressedScale else 1f,
-        animationSpec = SolaceMotion.fastSpatial(),
+        animationSpec = SolaceMotion.fastSpatialSpec(),
         label = "dock tab scale",
     )
     val containerColor by animateColorAsState(
         targetValue = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        animationSpec = SolaceMotion.defaultEffects(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "dock tab container",
     )
     val contentColor by animateColorAsState(
         targetValue = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = SolaceMotion.defaultEffects(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "dock tab content",
     )
     Row(
@@ -165,8 +164,8 @@ private fun DockTab(
         )
         AnimatedVisibility(
             visible = active && showLabel,
-            enter = fadeIn(SolaceMotion.defaultEffects()) + expandHorizontally(SolaceMotion.defaultSpatial()),
-            exit = fadeOut(SolaceMotion.fastSpatial()) + shrinkHorizontally(SolaceMotion.defaultSpatial()),
+            enter = fadeIn(SolaceMotion.defaultEffectsSpec()) + expandHorizontally(SolaceMotion.defaultSpatialSpec()),
+            exit = fadeOut(SolaceMotion.fastEffectsSpec()) + shrinkHorizontally(SolaceMotion.defaultSpatialSpec()),
         ) {
             Text(
                 text = destination.label,
@@ -187,17 +186,17 @@ private fun SettingsCircle(selected: Boolean, onClick: () -> Unit) {
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) DockPressedScale else 1f,
-        animationSpec = SolaceMotion.fastSpatial(),
+        animationSpec = SolaceMotion.fastSpatialSpec(),
         label = "settings scale",
     )
     val containerColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = SolaceMotion.defaultEffects(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "settings container",
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = SolaceMotion.defaultEffects(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "settings content",
     )
     Surface(

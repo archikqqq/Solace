@@ -3,13 +3,10 @@ package com.v2nox.app
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -19,16 +16,16 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.v2nox.app.ui.theme.SolaceMotion
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -40,7 +37,6 @@ internal fun ProfilesScreen(
     onSelect: (ServerConfig) -> Unit,
     onDelete: (ServerConfig) -> Unit,
     onRename: (ServerConfig, String) -> Unit,
-    onPingAll: () -> Unit,
     onImport: (String) -> Unit,
     onAddSubscription: (String) -> Unit,
     onRefreshSubscription: (String) -> Unit,
@@ -86,7 +82,7 @@ internal fun ProfilesScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize().navigationBarsPadding(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = FloatingDockContentPadding),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 state.errorMessage?.let { message ->
                     item(key = "error") {
@@ -103,16 +99,8 @@ internal fun ProfilesScreen(
                     item(key = "empty") { EmptyProfiles(fromClipboard, onAdd = { showImport = true }) }
                 } else {
                     item(key = "actions") {
-                        Column(Modifier.padding(bottom = 16.dp)) {
-                            FilledTonalButton(onClick = onPingAll, enabled = !state.isPingingAll && state.savedConfigs.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(20.dp)) {
-                                Icon(Icons.Rounded.NetworkCheck, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (state.isPingingAll) "Проверяем серверы…" else "Проверить пинг всех")
-                            }
-                            Text("ПРОФИЛИ", Modifier.padding(start = 12.dp, top = 24.dp),
-                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                        }
+                        Text("ПРОФИЛИ", Modifier.padding(start = 12.dp),
+                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     }
                     state.subscriptions.forEach { subscription ->
                         val configs = state.savedConfigs.filter { it.subscriptionId == subscription.id }
@@ -148,11 +136,6 @@ internal fun ProfilesScreen(
                                 modifier = Modifier.animateItem(),
                             )
                         }
-                    }
-                    item(key = "hint") {
-                        Text("Пинг — время TCP-соединения с сервером, не скорость VPN.",
-                            Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -211,6 +194,7 @@ internal fun groupedShape(index: Int, count: Int): RoundedCornerShape {
 private fun SubscriptionHeader(subscription: SubscriptionConfig, refreshing: Boolean, refreshEnabled: Boolean,
     onRefresh: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     var menuExpanded by remember { mutableStateOf(false) }
     Surface(shape = groupedShape(0, 1), color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp)) {
@@ -231,8 +215,11 @@ private fun SubscriptionHeader(subscription: SubscriptionConfig, refreshing: Boo
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
             }
-            IconButton(onClick = onRefresh, enabled = refreshEnabled) {
-                if (refreshing) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Обновление подписки" }, strokeWidth = 2.dp)
+            IconButton(onClick = {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                onRefresh()
+            }, enabled = refreshEnabled) {
+                if (refreshing) CircularWavyProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = "Обновление подписки" })
                 else Icon(Icons.Rounded.Refresh, "Обновить ${subscription.name}")
             }
             Box {
@@ -258,30 +245,6 @@ internal fun profileBadges(config: ServerConfig): List<String> {
         ?: values["security"] ?: values["tls"]
     return listOfNotNull(transport?.takeIf { it.isNotBlank() && it != "none" }?.uppercase(),
         security?.takeIf { it.isNotBlank() && it != "none" }?.uppercase()).distinct()
-}
-
-@Composable
-private fun PingChip(ping: Long?, busy: Boolean) {
-    val scheme = MaterialTheme.colorScheme
-    // Semantic hues are blended into Monet surfaces rather than using neon fills.
-    val dark = scheme.surface.luminance() < 0.5f
-    val hue = when {
-        ping == null || busy -> scheme.onSurfaceVariant
-        ping < 0 || ping >= 300 -> if (dark) Color(0xFFFFB4AB) else Color(0xFF9C2825)
-        ping >= 150 -> if (dark) Color(0xFFE8C36A) else Color(0xFF745800)
-        else -> if (dark) Color(0xFFA2D5AC) else Color(0xFF256334)
-    }
-    Surface(shape = CircleShape, color = lerp(scheme.surfaceContainer, hue, 0.13f), contentColor = hue) {
-        Row(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (busy) ExpressiveWavyIndicator(
-                Modifier.width(40.dp), color = hue, amplitude = 2.dp, wavelength = 14.dp, strokeWidth = 3.dp,
-            )
-            else Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(16.dp))
-            Text(when { busy -> "Проверяем…"; ping == null -> "Нет замера"; ping < 0 -> "Недоступен"; else -> "$ping мс" },
-                style = MaterialTheme.typography.labelMedium)
-        }
-    }
 }
 
 @Composable
@@ -312,7 +275,7 @@ private fun ImportProfileSheet(onDismiss: () -> Unit, onImport: (String) -> Unit
     val context = LocalContext.current
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)) {
-        Column(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy))
+        Column(Modifier.fillMaxWidth().animateContentSize(SolaceMotion.defaultSpatialSpec())
             .imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
             Icon(Icons.Rounded.AddLink, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             Text("Новый профиль", Modifier.padding(top = 16.dp), style = MaterialTheme.typography.headlineSmall)

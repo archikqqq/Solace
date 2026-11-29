@@ -19,11 +19,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.isActive
 import java.util.UUID
 
 data class MainUiState(
@@ -35,7 +32,6 @@ data class MainUiState(
     val errorMessage: String? = null,
     val pingResults: Map<String, Long> = emptyMap(),
     val pingingServerId: String? = null,
-    val isPingingAll: Boolean = false,
     val routeRussiaDirect: Boolean = false,
 )
 
@@ -52,8 +48,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var service: V2NoxVpnService? = null
     private var boundContext: Context? = null
     private var pendingConfig: ServerConfig? = null
-    private var pingJob: Job? = null
-    private var lastPingTarget: Triple<String, String, Int>? = null
 
     init {
         viewModelScope.launch {
@@ -78,12 +72,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     savedConfigs = configs,
                     activeConfig = configs.firstOrNull { it.id == activeId },
                 )
-                val active = configs.firstOrNull { it.id == activeId }
-                val pingTarget = active?.let { Triple(it.id, it.address, it.port) }
-                if (pingTarget != lastPingTarget) {
-                    lastPingTarget = pingTarget
-                    active?.let(::refreshPing)
-                }
             }
         }
     }
@@ -196,46 +184,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun selectConfig(config: ServerConfig) {
         val selected = mutableUiState.value.savedConfigs.firstOrNull { it.identityKey == config.identityKey } ?: return
         mutableUiState.value = mutableUiState.value.copy(activeConfig = selected, errorMessage = null)
-        refreshPing(selected)
         viewModelScope.launch { serverRepository.setActiveServerId(selected.id) }
     }
 
-    fun refreshPing(config: ServerConfig? = mutableUiState.value.activeConfig) {
-        config ?: return
-        pingJob?.cancel()
-        mutableUiState.value = mutableUiState.value.copy(pingingServerId = config.id, isPingingAll = false)
-        pingJob = viewModelScope.launch {
-            val result = serverRepository.measurePing(config)
-            val current = mutableUiState.value
-            mutableUiState.value = current.copy(
-                pingResults = current.pingResults + (config.id to result),
-                pingingServerId = current.pingingServerId.takeUnless { it == config.id },
-            )
-        }
-    }
-
-    /** Reuses the existing TCP measurement, sequentially; never starts a VPN. */
-    fun refreshAllPings() {
-        val configs = mutableUiState.value.savedConfigs
-        if (configs.isEmpty()) return
-        pingJob?.cancel()
-        mutableUiState.value = mutableUiState.value.copy(isPingingAll = true)
-        pingJob = viewModelScope.launch {
+    fun refreshPing() {
+        val state = mutableUiState.value
+        val config = state.activeConfig ?: return
+        if (state.vpnState != VpnState.CONNECTED || state.pingingServerId != null) return
+        mutableUiState.value = state.copy(pingingServerId = config.id)
+        viewModelScope.launch {
             try {
-                for (config in configs) {
-                    if (mutableUiState.value.savedConfigs.none { it.id == config.id }) continue
-                    mutableUiState.value = mutableUiState.value.copy(pingingServerId = config.id)
-                    val result = serverRepository.measurePing(config)
-                    val current = mutableUiState.value
-                    if (current.savedConfigs.any { it.id == config.id }) {
-                        mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
-                    }
+                val result = serverRepository.measurePing(config)
+                val current = mutableUiState.value
+                if (current.savedConfigs.any { it.id == config.id }) {
+                    mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
                 }
             } finally {
-                // A cancelled batch must not erase a newer single/batch measurement.
-                if (currentCoroutineContext().isActive) {
-                    mutableUiState.value = mutableUiState.value.copy(isPingingAll = false, pingingServerId = null)
-                }
+                mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
             }
         }
     }
