@@ -1,0 +1,48 @@
+name: Сообщить об ошибке
+description: Опишите проблему с установкой, импортом, подключением или интерфейсом.
+title: "[Баг] "
+body:
+  - type: markdown
+    attributes:
+      value: Удалите из текста, логов и скриншотов приватные ссылки, UUID, токены и адреса серверов.
+  - type: input
+    id: solace_version
+    attributes:
+      label: Версия Solace
+      placeholder: "1.0.2"
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Версия Android
+    validations:
+      required: true
+  - type: input
+    id: device_model
+    attributes:
+      label: Модель устройства
+    validations:
+      required: true
+  - type: input
+    id: protocol
+    attributes:
+      label: Протокол
+      placeholder: VLESS, VMess, Trojan, Shadowsocks, WireGuard, Hysteria2 или не применимо
+  - type: dropdown
+    id: import_format
+    attributes:
+      label: Формат импорта
+      options:
+        - Ссылка на сервер
+        - Подписка HTTP(S)
+        - JSON Xray
+        - Другой формат
+        - Не применимо
+  - type: textarea
+    id: problem
+    attributes:
+      label: Как воспроизвести ошибку
+      description: Укажите шаги, ожидаемый и фактический результат.
+    validations:
+      required: true

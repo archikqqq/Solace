@@ -1,5 +1,6 @@
 *.iml
 .gradle
+/.kotlin/
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -15,3 +16,8 @@
 local.properties
 
 _ref/
+
+# Local release signing and exported APK
+*.jks
+/keystore.properties
+/solace-android-arm64.apk

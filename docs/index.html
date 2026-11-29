@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Открытый VPN-клиент Solace для Android на базе Xray Core. Подключайтесь к своему серверу и управляйте профилями и подписками.">
+  <meta property="og:title" content="Solace — Xray-клиент для Android">
+  <meta property="og:description" content="Бесплатный VPN-клиент с Material Design 3 Expressive. Подключайтесь к своему серверу или добавьте подписку.">
+  <meta property="og:url" content="https://archikqqq.github.io/Solace/">
   <meta name="theme-color" content="#131314">
   <title>Solace | VPN-клиент для Android</title>
   <link rel="icon" href="./solace.svg" type="image/svg+xml">
@@ -18,7 +21,6 @@
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/></symbol>
-    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 4l-4 16"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.7 14.3A8.5 8.5 0 0 1 9.7 3.4a8.6 8.6 0 1 0 11 10.9Z"/></symbol>
     <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2.5v9m5.2-6.2a8 8 0 1 1-10.4 0"/></symbol>
@@ -54,23 +56,17 @@
       <div class="hero-copy">
         <img class="hero-logo" src="./solace.svg" width="108" height="108" alt="">
         <h1 id="hero-title">Solace<br>VPN для Android</h1>
-        <p class="hero-description" data-plain="Вставь ссылку на свой сервер или добавь подписку. Дальше VPN включается одной кнопкой.">Подключайтесь к своему серверу или добавьте подписку. В основе Solace — ядро Xray.</p>
+        <p class="hero-description">Подключайтесь к своему серверу или добавьте подписку. Solace — бесплатный клиент на базе Xray с Material Design 3 Expressive.</p>
         <div class="hero-download">
           <div class="hero-actions">
-            <a class="button primary" id="download" href="https://github.com/archikqqq/Solace/releases/latest">
+            <a class="button primary" id="download" href="https://github.com/archikqqq/Solace/releases/latest/download/solace-android-arm64.apk">
               <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Скачать APK
             </a>
-            <a class="button secondary" href="https://github.com/archikqqq/Solace">
-              <svg class="icon" aria-hidden="true"><use href="#i-code"/></svg>Исходный код
-            </a>
+            <a class="release-link" href="https://github.com/archikqqq/Solace/releases/latest">Релизы и SHA-256</a>
           </div>
-          <p class="release-meta"><span>Android 10+ / ARM64</span><span id="release-meta" hidden></span></p>
+          <p class="release-meta">Android 10+ · ARM64 · Нужна своя ссылка или подписка</p>
+          <p class="download-hint">Если файл не скачивается — откройте страницу в системном браузере.</p>
         </div>
-        <fieldset class="copy-mode" hidden>
-          <legend class="visually-hidden">Подача текста</legend>
-          <label><input type="radio" name="copy-mode" value="scientific" checked><span>Научно</span></label>
-          <label><input type="radio" name="copy-mode" value="plain"><span>Да хрен с ней, с научной</span></label>
-        </fieldset>
       </div>
 
       <figure class="demo">
@@ -129,31 +125,40 @@
       </figure>
     </section>
 
+    <section class="section" aria-labelledby="start-title">
+      <h2 id="start-title">Быстрый старт</h2>
+      <ol class="start-steps">
+        <li><a href="#download">Скачай APK</a></li>
+        <li>Добавь свою ссылку или подписку</li>
+        <li>Подключись</li>
+      </ol>
+    </section>
+
     <section class="section" id="features" aria-labelledby="features-title">
       <h2 id="features-title">Возможности</h2>
       <div class="bento">
         <article class="tile protocols">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-link"/></svg>
-          <h3 data-plain="Вставь ссылку и подключайся">Подключайте свои профили</h3>
-          <p data-plain="Скопируй ссылку или настройки сервера и вставь их в Solace. Если у тебя подписка со списком серверов, добавь её целиком.">Импортируйте ссылки из буфера обмена, JSON-конфигурации Xray или подписки HTTP(S). Списки работают и в Base64.</p>
+          <h3>Подключайте свои профили</h3>
+          <p>Импортируйте ссылки из буфера обмена, JSON-конфигурации Xray или подписки HTTP(S). Списки работают и в Base64.</p>
           <ul class="protocol-list" aria-label="Поддерживаемые протоколы подключения">
             <li>VLESS</li><li>VMess</li><li>Trojan</li><li>Shadowsocks</li><li>WireGuard</li><li>Hysteria2</li>
           </ul>
         </article>
         <article class="tile routing">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-route"/></svg>
-          <h3 data-plain="Ру-сайты можно пустить напрямую">Выбирайте маршрут</h3>
-          <p data-plain="Если ты добавил сервер по ссылке, включи обход для российских сайтов и сервисов. Они пойдут мимо VPN, а остальной трафик по-прежнему пойдёт через сервер. Адреса в домашней сети и так открываются напрямую.">Для профилей из ссылок можно отправлять трафик к российским сайтам и сервисам напрямую. Локальные адреса идут напрямую в обоих режимах.</p>
+          <h3>Выбирайте маршрут</h3>
+          <p>Для профилей из ссылок можно отправлять трафик к российским сайтам и сервисам напрямую. Локальные адреса идут напрямую в обоих режимах.</p>
         </article>
         <article class="tile shortcuts">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-widgets"/></svg>
-          <h3 data-plain="Один тап из шторки">Включайте VPN из шторки</h3>
-          <p data-plain="Хочешь быстро включить VPN? Нажми на плитку в шторке или на виджет на домашнем экране. Там же сразу видно, работает ли VPN.">Плитка быстрых настроек и виджет на домашнем экране показывают состояние VPN и переключают подключение.</p>
+          <h3>Включайте VPN из шторки</h3>
+          <p>Плитка быстрых настроек и виджет на домашнем экране показывают состояние VPN и переключают подключение.</p>
         </article>
         <article class="tile appearance">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-sun"/></svg>
-          <h3 data-plain="Цвета в тон твоим обоям">Плавные переходы и цвета обоев</h3>
-          <p data-plain="Выбирай светлую или тёмную тему. Кнопки слегка вибрируют при нажатии, экраны сменяются плавно, а на Android 12 и новее цвета можно подобрать под обои.">Пружинные анимации, тактильный отклик, светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
+          <h3>Плавные переходы и цвета обоев</h3>
+          <p>Пружинные анимации, тактильный отклик, светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
         </article>
       </div>
     </section>
@@ -161,18 +166,18 @@
     <section class="section internals" id="internals" aria-labelledby="internals-title">
       <h2 id="internals-title">Под капотом</h2>
       <article class="pipeline">
-        <h3 data-plain="Что происходит после нажатия кнопки">Как трафик проходит через Solace</h3>
+        <h3>Как трафик проходит через Solace</h3>
         <ol class="pipeline-steps">
-          <li><strong data-plain="Android открывает туннель">Android VpnService</strong><span data-plain="Телефон направляет интернет-запросы в Solace">Создаёт TUN-интерфейс</span></li>
-          <li><strong data-plain="Solace передаёт запросы дальше">HEV Socks5 Tunnel</strong><span data-plain="Этот шаг целиком происходит на твоём телефоне">Передаёт трафик в локальный SOCKS5</span></li>
-          <li><strong data-plain="Запросы идут по нужному пути">libXray</strong><span data-plain="Solace решает, что отправить через сервер, а что пустить напрямую">Маршрутизирует трафик и подключается к серверу</span></li>
+          <li><strong>Android VpnService</strong><span>Создаёт TUN-интерфейс</span></li>
+          <li><strong>HEV Socks5 Tunnel</strong><span>Передаёт трафик в локальный SOCKS5</span></li>
+          <li><strong>libXray</strong><span>Маршрутизирует трафик и подключается к серверу</span></li>
         </ol>
       </article>
       <dl class="facts">
-        <div><dt data-plain="Сделано для Android">Нативный интерфейс</dt><dd data-plain="Экраны собраны средствами Android, поэтому элементы управления ведут себя привычно.">Kotlin, Jetpack Compose и Material 3 Expressive с вариативным Inter.</dd></div>
-        <div><dt data-plain="Настройки остаются у тебя">Профили и подписки</dt><dd data-plain="Настройки и список серверов хранятся на телефоне. Подписки могут обновляться, даже когда приложение закрыто.">DataStore хранит профили и настройки на устройстве. WorkManager обновляет подписки в фоне.</dd></div>
-        <div><dt data-plain="От чего зависит скорость">Пинг через прокси</dt><dd data-plain="Скорость зависит от твоего интернета, сервера и пути до него. Solace проверяет, сколько времени занимает ответ через выбранное подключение.">Задержка измеряется через активное SOCKS5-подключение выбранного профиля.</dd></div>
-        <div><dt data-plain="Что знает приложение">Разрешения и аналитика</dt><dd data-plain="В Solace нет трекеров и сбора статистики об использовании. Приложению нужны интернет, уведомления и возможность держать VPN включённым в фоне.">В коде приложения нет SDK аналитики и трекеров. Манифест запрашивает интернет, уведомления и разрешения для фоновой работы VPN.</dd></div>
+        <div><dt>Нативный интерфейс</dt><dd>Kotlin, Jetpack Compose и Material 3 Expressive с вариативным Inter.</dd></div>
+        <div><dt>Профили и подписки</dt><dd>DataStore хранит профили и настройки на устройстве. WorkManager обновляет подписки в фоне.</dd></div>
+        <div><dt>Пинг через прокси</dt><dd>Задержка измеряется через активное SOCKS5-подключение выбранного профиля.</dd></div>
+        <div><dt>Разрешения и аналитика</dt><dd>В коде приложения нет SDK аналитики и трекеров. Манифест запрашивает интернет, уведомления и разрешения для фоновой работы VPN.</dd></div>
       </dl>
     </section>
 
