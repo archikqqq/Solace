@@ -121,6 +121,47 @@ button { font: inherit; color: inherit; }
 .theme-toggle .icon { width: 1rem; height: 1rem; }
 [data-theme="dark"] .theme-light, [data-theme="light"] .theme-dark { display: none; }
 
+/* Keep the toggle readable above the two page snapshots. */
+:root[data-theme-transition] .theme-toggle { view-transition-name: theme-toggle; }
+:root[data-theme-transition] .button { transition-property: transform; }
+
+:root[data-theme-transition]::view-transition-group(root),
+:root[data-theme-transition]::view-transition-group(theme-toggle),
+:root[data-theme-transition]::view-transition-old(root),
+:root[data-theme-transition]::view-transition-new(root),
+:root[data-theme-transition]::view-transition-new(theme-toggle) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-theme-transition]::view-transition-image-pair(root) { isolation: auto; }
+:root[data-theme-transition]::view-transition-group(root) { z-index: 0; }
+:root[data-theme-transition]::view-transition-group(theme-toggle) { z-index: 1; }
+:root[data-theme-transition]::view-transition-old(theme-toggle) { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-theme-transition="reveal"]::view-transition-new(root),
+  :root[data-theme-transition="retract"]::view-transition-old(root) {
+    z-index: 9999;
+    animation: theme-circle 480ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+
+  :root[data-theme="dark"][data-theme-transition="reveal"] .theme-toggle svg.theme-dark,
+  :root[data-theme="light"][data-theme-transition="retract"] .theme-toggle svg.theme-light {
+    animation: theme-icon-turn 260ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+}
+
+@keyframes theme-circle {
+  from { clip-path: var(--theme-circle-start); }
+  to { clip-path: var(--theme-circle-end); }
+}
+
+@keyframes theme-icon-turn {
+  from { transform: rotate(-48deg) scale(.72); }
+  to { transform: rotate(0) scale(1); }
+}
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr);
@@ -145,9 +186,10 @@ h1 { font-size: clamp(2.625rem, 5.1vw, 4.5rem); line-height: 1.04; letter-spacin
   font-size: .9375rem;
   font-weight: 620;
 }
-.button, .theme-toggle, .power {
+.button {
   transition: transform .22s var(--spatial), background-color .18s var(--effects);
 }
+.theme-toggle { transition: transform .22s var(--spatial); }
 .button .icon { width: 1.125rem; height: 1.125rem; }
 .primary { background: var(--ink); color: var(--on-ink); }
 .secondary { border-color: var(--outline); background: transparent; }

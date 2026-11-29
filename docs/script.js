@@ -10,13 +10,45 @@ function setTheme(theme) {
 
 setTheme(root.dataset.theme);
 themeToggle.hidden = false;
-themeToggle.addEventListener('click', () => {
+themeToggle.addEventListener('click', async () => {
+  if (root.dataset.themeTransition) return;
+
   const theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
-  setTheme(theme);
+  const applyTheme = () => {
+    setTheme(theme);
+    try {
+      localStorage.setItem('solace-theme', theme);
+    } catch {
+      // The switch still works for the current page if storage is blocked.
+    }
+  };
+
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    applyTheme();
+    return;
+  }
+
+  const button = themeToggle.getBoundingClientRect();
+  const x = button.left + button.width / 2;
+  const y = button.top + button.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  const closed = `circle(0px at ${x}px ${y}px)`;
+  const open = `circle(${radius}px at ${x}px ${y}px)`;
+  const reveal = theme === 'dark';
+  root.style.setProperty('--theme-circle-start', reveal ? closed : open);
+  root.style.setProperty('--theme-circle-end', reveal ? open : closed);
+  root.dataset.themeTransition = reveal ? 'reveal' : 'retract';
+
   try {
-    localStorage.setItem('solace-theme', theme);
+    const transition = document.startViewTransition(applyTheme);
+    await transition.ready.catch(() => {});
+    await transition.finished;
   } catch {
-    // The switch still works for the current page if storage is blocked.
+    applyTheme();
+  } finally {
+    delete root.dataset.themeTransition;
+    root.style.removeProperty('--theme-circle-start');
+    root.style.removeProperty('--theme-circle-end');
   }
 });
 
