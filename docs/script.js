@@ -52,6 +52,45 @@ themeToggle.addEventListener('click', async () => {
   }
 });
 
+const copyMode = document.querySelector('.copy-mode');
+const copyVariants = Array.from(document.querySelectorAll('[data-plain]'), element => ({
+  element,
+  scientific: element.textContent,
+  plain: element.dataset.plain,
+}));
+
+function setCopyMode(mode, animate = false) {
+  root.dataset.copyMode = mode;
+  for (const variant of copyVariants) {
+    variant.element.textContent = variant[mode];
+    if (animate) {
+      variant.element.animate([{ opacity: .82 }, { opacity: 1 }], {
+        duration: 200,
+        easing: 'cubic-bezier(.22, 1, .36, 1)',
+      });
+    }
+  }
+}
+
+try {
+  if (localStorage.getItem('solace-copy-mode') === 'plain') {
+    copyMode.querySelector('[value="plain"]').checked = true;
+    setCopyMode('plain');
+  }
+} catch {
+  // The controls still work when storage is blocked.
+}
+copyMode.hidden = false;
+copyMode.addEventListener('change', event => {
+  const mode = event.target.value;
+  setCopyMode(mode, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  try {
+    localStorage.setItem('solace-copy-mode', mode);
+  } catch {
+    // Keep the choice for the current page.
+  }
+});
+
 async function loadRelease() {
   try {
     const response = await fetch('https://api.github.com/repos/archikqqq/Solace/releases/latest', {
