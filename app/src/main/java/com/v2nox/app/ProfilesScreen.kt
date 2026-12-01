@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -71,7 +72,7 @@ internal fun ProfilesScreen(
                 }
             },
             windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
             actions = {
                 FilledTonalIconButton(onClick = fromClipboard) { Icon(Icons.Rounded.ContentPaste, "Импорт из буфера обмена") }
                 FilledIconButton(onClick = { showImport = true }) { Icon(Icons.Rounded.Add, "Добавить профиль") }
@@ -196,7 +197,7 @@ private fun SubscriptionHeader(subscription: SubscriptionConfig, refreshing: Boo
 ) {
     val haptic = LocalHapticFeedback.current
     var menuExpanded by remember { mutableStateOf(false) }
-    Surface(shape = groupedShape(0, 1), color = MaterialTheme.colorScheme.surfaceContainerLow,
+    Surface(shape = groupedShape(0, 1), color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier.fillMaxWidth().padding(top = 16.dp, bottom = 6.dp)) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

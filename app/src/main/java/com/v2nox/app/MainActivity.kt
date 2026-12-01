@@ -24,7 +24,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = if (appearance.followSystem) isSystemInDarkTheme() else appearance.darkTheme,
                 dynamicColor = appearance.dynamicColor,
             ) {
-                MainScreen(viewModel)
+                MainScreen(viewModel, appearance, appearanceRepository)
             }
         }
     }

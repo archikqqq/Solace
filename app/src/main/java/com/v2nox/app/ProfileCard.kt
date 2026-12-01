@@ -48,7 +48,7 @@ internal fun ProfileCard(
 ) {
     val scheme = MaterialTheme.colorScheme
     val container by animateColorAsState(
-        if (selected) scheme.secondaryContainer else scheme.surfaceContainerLow,
+        if (selected) scheme.secondaryContainer else scheme.surfaceContainer,
         SolaceMotion.defaultEffectsSpec(), label = "profile selection",
     )
     val border by animateColorAsState(if (selected) scheme.primary else Color.Transparent,

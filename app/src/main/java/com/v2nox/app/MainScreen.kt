@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -21,7 +22,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Presentation only: connection and import operations remain owned by the ViewModel. */
 @Composable
-fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
+internal fun MainScreen(
+    viewModel: MainViewModel,
+    appearance: AppearanceSettings,
+    appearanceRepository: AppearanceRepository,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val view = LocalView.current
@@ -36,8 +42,15 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
     BackHandler(enabled = destination != MainDestination.Home) { destination = MainDestination.Home }
     // The dock overlays content; scroll containers reserve trailing space for it.
     Box(modifier.fillMaxSize()) {
+        WallpaperBackground(
+            path = appearance.wallpaperPath,
+            revision = appearance.wallpaperRevision,
+            strength = appearance.effectStrength,
+            modifier = Modifier.matchParentSize(),
+        )
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
         ) { padding ->
             val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
@@ -62,7 +75,7 @@ fun MainScreen(viewModel: MainViewModel, modifier: Modifier = Modifier) {
                     onDeleteSubscription = viewModel::deleteSubscription,
                     modifier = screenModifier,
                 )
-                MainDestination.Settings -> SettingsScreen(modifier = screenModifier)
+                MainDestination.Settings -> SettingsScreen(appearance, appearanceRepository, modifier = screenModifier)
             }
         }
         FloatingNavigationDock(

@@ -4,15 +4,24 @@ import android.app.StatusBarManager
 import android.content.ComponentName
 import android.graphics.drawable.Icon
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -20,19 +29,44 @@ import java.io.IOException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(modifier: Modifier = Modifier) {
+internal fun SettingsScreen(
+    settings: AppearanceSettings,
+    repository: AppearanceRepository,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
-    val repository = remember(context) { AppearanceRepository(context) }
-    val settings by repository.settings.collectAsStateWithLifecycle(initialValue = AppearanceSettings())
     val happEnabled by remember(context) { HappSpoof.enabled(context) }.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
     val systemDarkTheme = isSystemInDarkTheme()
     var saveError by remember { mutableStateOf(false) }
+    var wallpaperBusy by remember { mutableStateOf(false) }
+    var wallpaperError by remember { mutableStateOf<String?>(null) }
     var tileResult by remember { mutableStateOf<String?>(null) }
     var tileRequestPending by remember { mutableStateOf(false) }
     fun save(operation: suspend () -> Unit) {
         scope.launch {
             try { operation(); saveError = false } catch (_: IOException) { saveError = true }
+        }
+    }
+    fun updateWallpaper(failureMessage: String, operation: suspend () -> Unit) {
+        if (wallpaperBusy) return
+        wallpaperBusy = true
+        wallpaperError = null
+        scope.launch {
+            try {
+                operation()
+            } catch (_: IOException) {
+                wallpaperError = failureMessage
+            } catch (_: SecurityException) {
+                wallpaperError = failureMessage
+            } finally {
+                wallpaperBusy = false
+            }
+        }
+    }
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) updateWallpaper("Не удалось загрузить обои. Попробуйте выбрать другое фото.") {
+            repository.setWallpaper(uri)
         }
     }
     Column(modifier) {
@@ -45,7 +79,7 @@ internal fun SettingsScreen(modifier: Modifier = Modifier) {
                 )
             },
             windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
@@ -86,6 +120,25 @@ internal fun SettingsScreen(modifier: Modifier = Modifier) {
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     onCheckedChange = { save { repository.setDynamicColor(it) } },
                     shape = groupedShape(2, 3),
+                )
+            }
+            item {
+                WallpaperSettingsCard(
+                    settings = settings,
+                    busy = wallpaperBusy,
+                    error = wallpaperError,
+                    onPick = {
+                        wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onReset = {
+                        updateWallpaper("Не удалось сбросить обои. Попробуйте ещё раз.", repository::resetWallpaper)
+                    },
+                    onStrengthChange = { strength ->
+                        updateWallpaper("Не удалось сохранить силу эффекта. Попробуйте ещё раз.") {
+                            repository.setEffectStrength(strength)
+                        }
+                    },
+                    modifier = Modifier.padding(top = 12.dp),
                 )
             }
             item {
@@ -174,6 +227,81 @@ internal fun SettingsScreen(modifier: Modifier = Modifier) {
                         style = MaterialTheme.typography.bodyMedium)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WallpaperSettingsCard(
+    settings: AppearanceSettings,
+    busy: Boolean,
+    error: String?,
+    onPick: () -> Unit,
+    onReset: () -> Unit,
+    onStrengthChange: (WallpaperEffectStrength) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ExpressiveCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        contentPadding = PaddingValues(16.dp),
+    ) {
+        Text("Фон приложения", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        if (settings.wallpaperPath != null) {
+            WallpaperBackground(
+                path = settings.wallpaperPath,
+                revision = settings.wallpaperRevision,
+                strength = settings.effectStrength,
+                modifier = Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(16.dp)),
+            )
+            Spacer(Modifier.height(12.dp))
+            Text("Сила эффекта", style = MaterialTheme.typography.labelLarge)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                WallpaperEffectStrength.entries.forEachIndexed { index, strength ->
+                    SegmentedButton(
+                        selected = settings.effectStrength == strength,
+                        onClick = { onStrengthChange(strength) },
+                        enabled = !busy,
+                        shape = SegmentedButtonDefaults.itemShape(index, WallpaperEffectStrength.entries.size),
+                        icon = {},
+                        label = {
+                            Text(when (strength) {
+                                WallpaperEffectStrength.LIGHT -> "Слабо"
+                                WallpaperEffectStrength.MEDIUM -> "Средне"
+                                WallpaperEffectStrength.STRONG -> "Сильно"
+                            })
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+        FilledTonalButton(
+            onClick = onPick,
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Rounded.Image, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Выбрать обои")
+        }
+        if (settings.wallpaperPath != null) {
+            TextButton(
+                onClick = onReset,
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Сбросить обои")
+            }
+        }
+        error?.let {
+            Text(
+                it,
+                Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }
