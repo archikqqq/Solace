@@ -2,6 +2,7 @@
     <string name="app_name">Solace</string>
     <string name="tile_label">Solace</string>
     <string name="widget_name">Solace VPN</string>
+    <string name="widget_choose_server">Откройте Solace для выбора</string>
     <string name="widget_description">Статус VPN и выбранный сервер Solace</string>
     <string name="widget_connected">Защищено</string>
     <string name="widget_disconnected">Отключено</string>

@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2nox.app"
         minSdk = 29 // Minimum supported by the HEV Android AAR.
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.2.0"
+        versionCode = 8
+        versionName = "1.2.1"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a"))

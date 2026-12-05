@@ -9,13 +9,13 @@ class ExpressiveComponentsTest {
     private val density = Density(1f)
     private val size = Size(200f, 200f)
 
-    @Test fun singleItemHasFourLargeCorners() = assertCorners(0, 1, 24f, 24f)
-    @Test fun firstItemHasLargeTopCorners() = assertCorners(0, 3, 24f, 6f)
-    @Test fun middleItemHasFourSmallCorners() = assertCorners(1, 3, 6f, 6f)
-    @Test fun lastItemHasLargeBottomCorners() = assertCorners(2, 3, 6f, 24f)
+    @Test fun singleItemHasFourLargeCorners() = assertCorners(0, 1, 20f, 20f)
+    @Test fun firstItemHasLargeTopCorners() = assertCorners(0, 3, 20f, 4f)
+    @Test fun middleItemHasFourSmallCorners() = assertCorners(1, 3, 4f, 4f)
+    @Test fun lastItemHasLargeBottomCorners() = assertCorners(2, 3, 4f, 20f)
     @Test fun twoItemGroupHasNoMiddleItem() {
-        assertCorners(0, 2, 24f, 6f)
-        assertCorners(1, 2, 6f, 24f)
+        assertCorners(0, 2, 20f, 4f)
+        assertCorners(1, 2, 4f, 20f)
     }
 
     private fun assertCorners(index: Int, count: Int, top: Float, bottom: Float) {

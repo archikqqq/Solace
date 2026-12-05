@@ -31,6 +31,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,7 +89,10 @@ import com.v2nox.app.ui.components.SegmentedSectionHeader
 import com.v2nox.app.ui.components.SegmentedSwitchItem
 import com.v2nox.app.ui.components.SolaceErrorBanner
 import com.v2nox.app.ui.components.SolaceWavyLinearProgress
-import com.v2nox.app.ui.components.segmentedItemShape
+import com.v2nox.app.ui.components.horizontalSegmentedItemShape
+import com.v2nox.app.ui.components.frostedSurface
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import com.v2nox.app.ui.designsystem.tokens.LocalSolaceExtendedColors
 import com.v2nox.app.ui.theme.SolaceMotion
 import kotlinx.coroutines.delay
@@ -112,7 +120,7 @@ internal fun Dashboard(
         modifier
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = FloatingDockContentPadding),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Header Row: Greeting + Live Connection Status + Quick Logs Access
@@ -488,7 +496,6 @@ private fun TelemetryRow(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    val ext = LocalSolaceExtendedColors.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state.connectedSinceMs) {
         while (state.connectedSinceMs != null) {
@@ -508,25 +515,19 @@ private fun TelemetryRow(
         pingMs < 0 -> "Ошибка"
         else -> "$pingMs мс"
     }
-    val pingColors = when {
-        pingMs == null || pinging -> cs.surfaceContainer to cs.onSurface
-        pingMs < 0 || pingMs >= 300 -> ext.pingBad.container to ext.pingBad.content
-        pingMs >= 150 -> ext.pingMedium.container to ext.pingMedium.content
-        else -> ext.pingGood.container to ext.pingGood.content
-    }
 
     Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = modifier.height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Tile 1: Duration
-        Surface(
+        TelemetrySurface(
             modifier = Modifier.weight(1f),
-            shape = segmentedItemShape(0, 3),
+            shape = horizontalSegmentedItemShape(0, 3),
             color = cs.surfaceContainer,
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
@@ -534,24 +535,27 @@ private fun TelemetryRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.Rounded.Timer, null, Modifier.size(15.dp), tint = cs.primary)
-                    Text("Время", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    Text("Время", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, softWrap = false)
                 }
                 Text(
                     text = durationText,
+                    autoSize = TextAutoSize.StepBased(10.sp, 16.sp),
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
                     maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
         // Tile 2: Throughput (Down / Up)
-        Surface(
-            modifier = Modifier.weight(1.25f),
-            shape = segmentedItemShape(1, 3),
+        TelemetrySurface(
+            modifier = Modifier.weight(1f),
+            shape = horizontalSegmentedItemShape(1, 3),
             color = cs.surfaceContainer,
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
@@ -559,19 +563,21 @@ private fun TelemetryRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(Icons.Rounded.Speed, null, Modifier.size(15.dp), tint = cs.primary)
-                    Text("Трафик", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                    Text("Трафик", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, softWrap = false)
                 }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(13.dp), tint = cs.primary)
                         Spacer(Modifier.width(2.dp))
                         Text(
                             text = formatSpeed(state.downloadBytesPerSec),
+                            autoSize = TextAutoSize.StepBased(9.sp, 12.sp),
                             style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
+                             maxLines = 1,
+                             softWrap = false,
+                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -579,8 +585,11 @@ private fun TelemetryRow(
                         Spacer(Modifier.width(2.dp))
                         Text(
                             text = formatSpeed(state.uploadBytesPerSec),
+                            autoSize = TextAutoSize.StepBased(9.sp, 12.sp),
                             style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                            maxLines = 1,
+                             maxLines = 1,
+                             softWrap = false,
+                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -588,32 +597,53 @@ private fun TelemetryRow(
         }
 
         // Tile 3: Ping Latency (clickable to re-measure)
-        Surface(
+        TelemetrySurface(
             onClick = onPing,
             enabled = state.pingingServerId == null,
-            modifier = Modifier.weight(0.95f),
-            shape = segmentedItemShape(2, 3),
-            color = pingColors.first,
-            contentColor = pingColors.second,
+            modifier = Modifier.weight(1f),
+            shape = horizontalSegmentedItemShape(2, 3),
+            color = cs.surfaceContainer,
+            contentColor = cs.onSurface,
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(15.dp))
-                    Text("Пинг", style = MaterialTheme.typography.labelSmall)
+                    Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(15.dp), tint = if (pingMs != null && pingMs < 0) cs.error else cs.primary)
+                    Text("Пинг", style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
                 }
                 Text(
                     text = pingDisplay,
+                    autoSize = TextAutoSize.StepBased(10.sp, 16.sp),
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                    maxLines = 1,
+                     maxLines = 1,
+                     softWrap = false,
+                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TelemetrySurface(
+    modifier: Modifier,
+    shape: Shape,
+    color: Color,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val click = if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, onClick = onClick)
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.material3.LocalContentColor provides contentColor,
+    ) {
+        Box(modifier.fillMaxHeight().heightIn(min = 104.dp).frostedSurface(shape, color).then(click)) { content() }
     }
 }
 

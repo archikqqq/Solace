@@ -60,6 +60,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.v2nox.app.AppearanceRepository
 import com.v2nox.app.AppearanceSettings
+import com.v2nox.app.FloatingDockContentPadding
+import com.v2nox.app.ExpressiveButtonGroup
+import com.v2nox.app.ui.components.horizontalSegmentedItemShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import com.v2nox.app.ui.components.SegmentedColumn
 import com.v2nox.app.ui.components.SegmentedListItem
 import com.v2nox.app.ui.components.SegmentedSwitchItem
@@ -154,81 +159,75 @@ internal fun SplitTunnelingScreen(
             },
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FloatingDockContentPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Column(
-                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SegmentedColumn {
-                    SegmentedSwitchItem(
-                        headline = "Включить раздельное туннелирование",
-                        supportingText = "Настройка применяется при новом подключении VPN",
-                        checked = settings.splitTunnelEnabled,
-                        onCheckedChange = { scope.launch { repository.setSplitTunnelEnabled(it) } },
-                        index = 0,
-                        count = 1,
-                        leadingContent = { Icon(Icons.Rounded.Apps, null) },
-                    )
-                }
+            item(key = "controls") {
+                Column(
+                    modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    SegmentedColumn {
+                        SegmentedSwitchItem(
+                            headline = "Включить раздельное туннелирование",
+                            supportingText = "Настройка применяется при новом подключении VPN",
+                            checked = settings.splitTunnelEnabled,
+                            onCheckedChange = { scope.launch { repository.setSplitTunnelEnabled(it) } },
+                            index = 0,
+                            count = 1,
+                            leadingContent = { Icon(Icons.Rounded.Apps, null) },
+                        )
+                    }
 
-                ButtonGroup(overflowIndicator = {}, modifier = Modifier.fillMaxWidth()) {
-                    toggleableItem(
-                        checked = settings.splitTunnelBypassMode,
-                        label = "Исключить",
-                        onCheckedChange = { if (it) scope.launch { repository.setSplitTunnelBypassMode(true) } },
-                        icon = { Icon(Icons.Rounded.Block, null, Modifier.size(18.dp)) },
-                        weight = 1f,
+                    ExpressiveButtonGroup(
+                        options = listOf("Исключить", "Только выбранные"),
+                        selectedIndex = if (settings.splitTunnelBypassMode) 0 else 1,
+                        onSelect = { index -> scope.launch { repository.setSplitTunnelBypassMode(index == 0) } },
+                        modifier = Modifier.fillMaxWidth(),
                     )
-                    toggleableItem(
-                        checked = !settings.splitTunnelBypassMode,
-                        label = "Только выбранные",
-                        onCheckedChange = { if (it) scope.launch { repository.setSplitTunnelBypassMode(false) } },
-                        icon = { Icon(Icons.Rounded.VpnLock, null, Modifier.size(18.dp)) },
-                        weight = 1f,
-                    )
-                }
 
-                SolaceSearchField(
-                    query = query,
-                    onQueryChange = { query = it },
-                    placeholder = "Поиск приложений…",
-                )
+                    SolaceSearchField(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = "Поиск приложений…",
+                    )
 
-                ButtonGroup(overflowIndicator = {}, modifier = Modifier.fillMaxWidth()) {
-                    toggleableItem(
-                        checked = onlySelected,
-                        label = "Выбранные (${settings.splitTunnelApps.size})",
-                        onCheckedChange = { onlySelected = it },
-                        icon = { Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp)) },
-                        weight = 1f,
-                    )
-                    toggleableItem(
-                        checked = showSystem,
-                        label = "Системные",
-                        onCheckedChange = { showSystem = it },
-                        icon = { Icon(Icons.Rounded.FilterList, null, Modifier.size(18.dp)) },
-                        weight = 0.9f,
-                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val chipColors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            selectedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        FilterChip(
+                            selected = onlySelected,
+                            label = { Text("Выбранные (${settings.splitTunnelApps.size})", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            onClick = { onlySelected = !onlySelected },
+                            shape = horizontalSegmentedItemShape(0, 2),
+                            colors = chipColors,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilterChip(
+                            selected = showSystem,
+                            label = { Text("Системные", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) },
+                            onClick = { showSystem = !showSystem },
+                            shape = horizontalSegmentedItemShape(1, 2),
+                            colors = chipColors,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
-        }
 
-        Spacer(Modifier.height(8.dp))
-
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+            item(key = "listSpacing") { Spacer(Modifier.height(8.dp)) }
             when {
-                apps == null -> {
+                apps == null -> item(key = "loading") {
                     SolaceLoadingState(
                         message = "Сканируем установленные приложения…",
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                filteredApps.isEmpty() -> {
+                filteredApps.isEmpty() -> item(key = "empty") {
                     SolaceEmptyState(
                         icon = Icons.Rounded.Apps,
                         shapePolygon = MaterialShapes.Clover4Leaf,
@@ -242,44 +241,31 @@ internal fun SplitTunnelingScreen(
                         },
                     )
                 }
-                else -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .navigationBarsPadding(),
-                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        itemsIndexed(filteredApps, key = { _, app -> app.packageName }) { index, app ->
-                            val selected = app.packageName in settings.splitTunnelApps
-                            SegmentedListItem(
-                                headline = app.label,
-                                supportingText = app.packageName,
-                                index = index,
-                                count = filteredApps.size,
-                                selected = selected,
-                                onClick = { scope.launch { repository.toggleSplitTunnelApp(app.packageName) } },
-                                leadingContent = {
-                                    if (app.icon != null) {
-                                        Image(
-                                            bitmap = app.icon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
-                                        )
-                                    } else {
-                                        Icon(Icons.Rounded.Apps, contentDescription = null)
-                                    }
-                                },
-                                trailingContent = {
-                                    Checkbox(
-                                        checked = selected,
-                                        onCheckedChange = null,
-                                    )
-                                },
-                                modifier = Modifier.animateItem(),
-                            )
-                        }
-                    }
+                else -> itemsIndexed(filteredApps, key = { _, app -> app.packageName }) { index, app ->
+                    val selected = app.packageName in settings.splitTunnelApps
+                    SegmentedListItem(
+                        headline = app.label,
+                        supportingText = app.packageName,
+                        index = index,
+                        count = filteredApps.size,
+                        selected = selected,
+                        onClick = { scope.launch { repository.toggleSplitTunnelApp(app.packageName) } },
+                        leadingContent = {
+                            if (app.icon != null) {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Apps, contentDescription = null)
+                            }
+                        },
+                        trailingContent = {
+                            Checkbox(checked = selected, onCheckedChange = null)
+                        },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }

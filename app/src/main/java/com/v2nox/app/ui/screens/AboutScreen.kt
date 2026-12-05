@@ -1,4 +1,5 @@
 package com.v2nox.app.ui.screens
+import com.v2nox.app.FloatingDockContentPadding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
@@ -86,7 +87,7 @@ internal fun AboutScreen(
                 .fillMaxSize()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(

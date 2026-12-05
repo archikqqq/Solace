@@ -104,13 +104,14 @@ internal fun SolaceFloatingNavigationDock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HorizontalFloatingToolbar(
+                modifier = Modifier.frostedSurface(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
                 expanded = true,
                 contentPadding = PaddingValues(8.dp),
                 shape = CircleShape,
                 colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                    toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    toolbarContainerColor = Color.Transparent,
                 ),
-                expandedShadowElevation = 6.dp,
+                expandedShadowElevation = 0.dp,
             ) {
                 Row(
                     Modifier.selectableGroup(),
@@ -228,10 +229,11 @@ private fun SettingsActionCircle(selected: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .size(DockHeight)
-            .graphicsLayer { scaleX = scale; scaleY = scale },
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .frostedSurface(CircleShape, containerColor),
         shape = CircleShape,
-        color = containerColor,
-        shadowElevation = 6.dp,
+        color = Color.Transparent,
+        shadowElevation = 0.dp,
     ) {
         Box(
             Modifier

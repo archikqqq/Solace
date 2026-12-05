@@ -51,6 +51,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.v2nox.app.AppearanceRepository
 import com.v2nox.app.AppearanceSettings
+import com.v2nox.app.FloatingDockContentPadding
+import com.v2nox.app.ui.components.frostedSurface
+import androidx.compose.ui.graphics.Color
 import com.v2nox.app.XrayGeoAssets
 import com.v2nox.app.ui.components.SegmentedColumn
 import com.v2nox.app.ui.components.SegmentedListItem
@@ -100,7 +103,7 @@ internal fun RoutingRulesScreen(
                     .navigationBarsPadding()
                     .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = FloatingDockContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
@@ -169,11 +172,11 @@ internal fun RoutingRulesScreen(
                     SegmentedSectionHeader("Напрямую (Direct)")
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth().frostedSurface(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer),
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
@@ -213,11 +216,11 @@ internal fun RoutingRulesScreen(
                     SegmentedSectionHeader("Через VPN (Proxy)")
                     Surface(
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth().frostedSurface(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer),
                     ) {
                         Column(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
@@ -254,9 +257,9 @@ internal fun RoutingRulesScreen(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.Transparent,
+                        modifier = Modifier.fillMaxWidth().frostedSurface(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer),
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -277,7 +280,7 @@ internal fun RoutingRulesScreen(
         }
         SnackbarHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = FloatingDockContentPadding),
         )
     }
 }

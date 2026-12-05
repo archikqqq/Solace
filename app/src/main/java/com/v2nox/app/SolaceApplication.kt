@@ -16,9 +16,10 @@ class SolaceApplication : Application() {
         val repository = ServerRepository(this)
         widgetScope.launch {
             combine(VpnStateHolder.state, repository.servers, repository.activeServerId) { state, servers, id ->
-                state to servers.firstOrNull { it.id == id }?.name
-            }.distinctUntilChanged().collect { (state, name) ->
-                SolaceWidgetProvider.updateAll(this@SolaceApplication, state, name)
+                val server = servers.firstOrNull { it.id == id }
+                Triple(state, server?.name, server?.protocol)
+            }.distinctUntilChanged().collect { (state, name, protocol) ->
+                SolaceWidgetProvider.updateAll(this@SolaceApplication, state, name, protocol)
             }
         }
     }

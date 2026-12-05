@@ -27,10 +27,10 @@ class SolaceWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val repository = ServerRepository(context)
-                val name = combine(repository.servers, repository.activeServerId) { servers, id ->
-                    servers.firstOrNull { it.id == id }?.name
+                val server = combine(repository.servers, repository.activeServerId) { servers, id ->
+                    servers.firstOrNull { it.id == id }
                 }.first()
-                updateAll(context, VpnStateHolder.state.value, name)
+                updateAll(context, VpnStateHolder.state.value, server?.name, server?.protocol)
             } finally {
                 pending.finish()
             }
@@ -38,23 +38,23 @@ class SolaceWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        fun updateAll(context: Context, state: VpnState, serverName: String?) {
+        fun updateAll(context: Context, state: VpnState, serverName: String?, protocol: String? = null) {
             val manager = AppWidgetManager.getInstance(context)
             manager.getAppWidgetIds(ComponentName(context, SolaceWidgetProvider::class.java)).forEach { id ->
-                val square = views(context, R.layout.solace_widget, state, serverName)
-                val wide = views(context, R.layout.solace_widget_wide, state, serverName)
+                val square = views(context, R.layout.solace_widget, state, serverName, protocol)
+                val wide = views(context, R.layout.solace_widget_wide, state, serverName, protocol)
                 val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    RemoteViews(mapOf(SizeF(140f, 140f) to square, SizeF(240f, 56f) to wide))
+                    RemoteViews(mapOf(SizeF(160f, 180f) to square, SizeF(280f, 110f) to wide))
                 } else {
                     val options = manager.getAppWidgetOptions(id)
-                    if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) < 110 &&
-                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 220) wide else square
+                    if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) < 180 &&
+                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 280) wide else square
                 }
                 manager.updateAppWidget(id, views)
             }
         }
 
-        private fun views(context: Context, layout: Int, state: VpnState, serverName: String?): RemoteViews {
+        private fun views(context: Context, layout: Int, state: VpnState, serverName: String?, protocol: String?): RemoteViews {
             val connected = state == VpnState.CONNECTED
             val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
             val status = when (state) {
@@ -76,14 +76,26 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 })
                 setTextViewText(R.id.widget_status, context.getString(status))
                 setTextViewText(R.id.widget_server, serverName ?: context.getString(R.string.widget_no_server))
+                setTextViewText(R.id.widget_protocol, protocol?.uppercase(java.util.Locale.ROOT)
+                    ?: context.getString(R.string.widget_choose_server))
+                setTextColor(R.id.widget_title, foreground)
+                setTextColor(R.id.widget_protocol, foreground)
+                setInt(R.id.widget_status, "setBackgroundResource", R.drawable.widget_status_pill)
                 setTextColor(R.id.widget_status, foreground)
                 setTextColor(R.id.widget_server, foreground)
                 setInt(R.id.widget_power, "setBackgroundResource", if (connected) R.drawable.widget_power_active else R.drawable.widget_power)
-                setInt(R.id.widget_power, "setColorFilter", context.getColor(if (connected) R.color.widget_on_primary else R.color.widget_on_primary_container))
                 setContentDescription(R.id.widget_power, context.getString(
                     if (connected || state == VpnState.CONNECTING) R.string.widget_turn_off else R.string.widget_turn_on,
                 ))
                 setBoolean(R.id.widget_power, "setEnabled", state != VpnState.STOPPING)
+                setTextViewText(R.id.widget_power, context.getString(
+                    if (connected || state == VpnState.CONNECTING) R.string.widget_turn_off else R.string.widget_turn_on,
+                ))
+                setTextColor(R.id.widget_power, context.getColor(if (connected) R.color.widget_on_primary else R.color.widget_on_primary_container))
+                setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(
+                    context, 4101, Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ))
                 setOnClickPendingIntent(R.id.widget_power, PendingIntent.getForegroundService(
                     context, 4100,
                     Intent(context, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_WIDGET_TOGGLE),

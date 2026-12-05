@@ -51,16 +51,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.v2nox.app.ui.theme.SolaceStandardMotion
+import com.v2nox.app.ui.designsystem.tokens.SolaceShapes
 
 /**
  * Material 3 Expressive segmented list corner geometry:
- * 20.dp outer group corners, 4.dp inner item corners, 2.dp gap between items.
+ * 20.dp outer group corners, 4.dp inner item corners, 4.dp gap between items.
  */
 object SegmentedListDefaults {
-    val OuterCorner: Dp = 20.dp
-    val InnerCorner: Dp = 4.dp
-    val ItemGap: Dp = 2.dp
+    val OuterCorner: Dp = SolaceShapes.card
+    val InnerCorner: Dp = SolaceShapes.compact
+    val ItemGap: Dp = 4.dp
 }
+
+fun horizontalSegmentedItemShape(index: Int, count: Int): RoundedCornerShape = RoundedCornerShape(
+    topStart = if (index <= 0) SegmentedListDefaults.OuterCorner else SegmentedListDefaults.InnerCorner,
+    bottomStart = if (index <= 0) SegmentedListDefaults.OuterCorner else SegmentedListDefaults.InnerCorner,
+    topEnd = if (index >= count - 1) SegmentedListDefaults.OuterCorner else SegmentedListDefaults.InnerCorner,
+    bottomEnd = if (index >= count - 1) SegmentedListDefaults.OuterCorner else SegmentedListDefaults.InnerCorner,
+)
 
 fun segmentedItemShape(
     index: Int,
@@ -127,8 +135,8 @@ fun SegmentedListItem(
     selected: Boolean = false,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
-    containerColor: Color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+    containerColor: Color = if (selected) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     val shape = segmentedItemShape(index, count)
     val interactionSource = remember { MutableInteractionSource() }
@@ -170,8 +178,7 @@ fun SegmentedListItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(animatedBg)
+            .frostedSurface(shape, animatedBg)
             .then(clickMod)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -249,11 +256,11 @@ fun SegmentedSwitchItem(
         label = "segmentedSwitchScale",
     )
     val bg by animateColorAsState(
-        targetValue = if (checked) cs.secondaryContainer else cs.surfaceContainer,
+        targetValue = if (checked) cs.surfaceContainerHigh else cs.surfaceContainer,
         animationSpec = SolaceStandardMotion.defaultEffectsSpec(),
         label = "segmentedSwitchBg",
     )
-    val fg = if (checked) cs.onSecondaryContainer else cs.onSurface
+    val fg = cs.onSurface
 
     Row(
         modifier = modifier
@@ -263,8 +270,7 @@ fun SegmentedSwitchItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(bg)
+            .frostedSurface(shape, bg)
             .toggleable(
                 value = checked,
                 interactionSource = interactionSource,

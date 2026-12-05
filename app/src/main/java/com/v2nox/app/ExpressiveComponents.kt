@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme.typography
+import com.v2nox.app.ui.components.frostedSurface
+import com.v2nox.app.ui.components.horizontalSegmentedItemShape
 
 // ---------------------------------------------------------------------------
 // Motion adapter поверх SolaceMotion (Theme.kt).
@@ -200,58 +202,47 @@ fun ExpressiveButtonGroup(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val cs = MaterialTheme.colorScheme
-    val lastIndex = options.lastIndex
 
     Row(
         modifier = modifier.height(56.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEachIndexed { index, label ->
             val selected = index == selectedIndex
             val source = remember { MutableInteractionSource() }
             val pressed by source.collectIsPressedAsState()
 
-            val innerRadius by animateDpAsState(
-                targetValue = if (selected) 28.dp else 8.dp,
-                animationSpec = SolaceExpressiveMotion.morph,
-                label = "groupRadius$index"
-            )
             val pressScale by animateFloatAsState(
                 targetValue = if (pressed) 0.96f else 1f,
                 animationSpec = SolaceExpressiveMotion.press,
                 label = "groupScale$index"
             )
             val bg by animateColorAsState(
-                targetValue = if (selected) cs.primary else cs.surfaceContainerHigh,
+                targetValue = if (selected) cs.surfaceContainerHigh else cs.surfaceContainer,
                 animationSpec = SolaceExpressiveMotion.color,
                 label = "groupBg$index"
             )
             val fg by animateColorAsState(
-                targetValue = if (selected) cs.onPrimary else cs.onSurface,
+                targetValue = if (selected) cs.primary else cs.onSurface,
                 animationSpec = SolaceExpressiveMotion.color,
                 label = "groupFg$index"
             )
 
-            val outer = 24.dp
-            val shape = RoundedCornerShape(
-                topStart = if (index == 0) outer else innerRadius,
-                bottomStart = if (index == 0) outer else innerRadius,
-                topEnd = if (index == lastIndex) outer else innerRadius,
-                bottomEnd = if (index == lastIndex) outer else innerRadius
-            )
+            val shape = horizontalSegmentedItemShape(index, options.size)
 
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
                     .scale(pressScale)
-                    .clip(shape)
-                    .background(bg)
+                    .frostedSurface(shape, bg)
                     .selectable(
                         selected = selected,
+                        enabled = enabled,
                         interactionSource = source,
                         indication = LocalIndication.current,
                         role = Role.RadioButton,
@@ -265,7 +256,10 @@ fun ExpressiveButtonGroup(
                 Text(
                     text = label,
                     style = typography.labelLarge,
-                    color = fg
+                    color = fg,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
@@ -274,14 +268,14 @@ fun ExpressiveButtonGroup(
 
 // ===========================================================================
 // 4. ExpressiveCard
-// Крупное скругление 28dp (24dp при нажатии), пружинный scale-отклик.
+// Постоянные внешние углы 20dp, пружинный scale-отклик.
 // ===========================================================================
 @Composable
 fun ExpressiveCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    contentPadding: PaddingValues = PaddingValues(20.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     shape: androidx.compose.ui.graphics.Shape? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -295,11 +289,6 @@ fun ExpressiveCard(
         targetValue = if (isDown) 0.95f else 1f,
         animationSpec = SolaceExpressiveMotion.press,
         label = "cardScale"
-    )
-    val radius by animateDpAsState(
-        targetValue = if (isDown) 24.dp else 28.dp,
-        animationSpec = SolaceExpressiveMotion.morph,
-        label = "cardRadius"
     )
 
     val clickModifier = if (onClick != null) {
@@ -319,8 +308,7 @@ fun ExpressiveCard(
     Column(
         modifier = modifier
             .scale(scale)
-            .clip(shape ?: RoundedCornerShape(radius))
-            .background(containerColor)
+            .frostedSurface(shape ?: groupedShape(0, 1), containerColor)
             .then(clickModifier)
             .padding(contentPadding),
         content = content
@@ -353,7 +341,7 @@ fun ExpressiveSwitchRow(
         label = "switchRowScale"
     )
     val bg by animateColorAsState(
-        targetValue = if (checked) cs.secondaryContainer else cs.surfaceContainer,
+        targetValue = if (checked) cs.surfaceContainerHigh else cs.surfaceContainer,
         animationSpec = SolaceExpressiveMotion.color,
         label = "switchRowBg"
     )
@@ -362,8 +350,7 @@ fun ExpressiveSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .clip(shape)
-            .background(bg)
+            .frostedSurface(shape, bg)
             .toggleable(
                 value = checked,
                 interactionSource = source,
@@ -384,7 +371,7 @@ fun ExpressiveSwitchRow(
                 contentAlignment = Alignment.Center
             ) {
                 CompositionLocalProvider(
-                    LocalContentColor provides if (checked) cs.onSecondaryContainer else cs.onSurfaceVariant
+                    LocalContentColor provides cs.onSurfaceVariant
                 ) {
                     icon()
                 }
@@ -396,13 +383,13 @@ fun ExpressiveSwitchRow(
             Text(
                 text = title,
                 style = typography.titleMedium,
-                color = if (checked) cs.onSecondaryContainer else cs.onSurface
+                color = cs.onSurface
             )
             if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = typography.bodyMedium,
-                    color = if (checked) cs.onSecondaryContainer.copy(alpha = 0.8f) else cs.onSurfaceVariant
+                    color = cs.onSurfaceVariant
                 )
             }
         }

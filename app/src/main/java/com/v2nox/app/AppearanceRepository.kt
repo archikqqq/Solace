@@ -40,6 +40,7 @@ internal data class AppearanceSettings(
     val darkTheme: Boolean = false,
     val oledBlack: Boolean = false,
     val dynamicColor: Boolean = true,
+    val frostedGlass: Boolean = false,
     val routeRussiaDirect: Boolean = false,
     val wallpaperPath: String? = null,
     val effectStrength: WallpaperEffectStrength = WallpaperEffectStrength.MEDIUM,
@@ -76,6 +77,7 @@ internal class AppearanceRepository(context: Context) {
             darkTheme = preferences[DARK_THEME] ?: false,
             oledBlack = preferences[OLED_BLACK] ?: false,
             dynamicColor = preferences[DYNAMIC_COLOR] ?: true,
+            frostedGlass = preferences[FROSTED_GLASS] ?: false,
             routeRussiaDirect = preferences[ROUTE_RUSSIA_DIRECT] ?: false,
             wallpaperPath = preferences[WALLPAPER_PATH]?.takeIf { it == wallpaperFile.absolutePath && wallpaperFile.isFile },
             effectStrength = WallpaperEffectStrength.entries.firstOrNull { it.name == preferences[EFFECT_STRENGTH] }
@@ -122,6 +124,7 @@ internal class AppearanceRepository(context: Context) {
     }
 
     suspend fun setDynamicColor(value: Boolean) { dataStore.edit { it[DYNAMIC_COLOR] = value } }
+    suspend fun setFrostedGlass(value: Boolean) { dataStore.edit { it[FROSTED_GLASS] = value } }
     suspend fun setRouteRussiaDirect(value: Boolean) { dataStore.edit { it[ROUTE_RUSSIA_DIRECT] = value } }
 
     suspend fun setEffectStrength(value: WallpaperEffectStrength) {
@@ -223,6 +226,7 @@ internal class AppearanceRepository(context: Context) {
         val DARK_THEME = booleanPreferencesKey("dark_theme")
         val OLED_BLACK = booleanPreferencesKey("oled_black")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val FROSTED_GLASS = booleanPreferencesKey("frosted_glass")
         val ROUTE_RUSSIA_DIRECT = booleanPreferencesKey("route_russia_direct")
         val WALLPAPER_PATH = stringPreferencesKey("wallpaper_path")
         val WALLPAPER_REVISION = stringPreferencesKey("wallpaper_revision")

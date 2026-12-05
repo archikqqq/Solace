@@ -14,7 +14,7 @@ object SolaceShapes {
     val chip = 8.dp
     val pressed = 12.dp
     val medium = 16.dp
-    val card = 24.dp
+    val card = 20.dp
     val largeCard = 32.dp
     val pill = CircleShape
 

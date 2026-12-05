@@ -111,7 +111,7 @@ internal fun LogsScreen(
             )
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 ButtonGroup(
@@ -141,7 +141,7 @@ internal fun LogsScreen(
                 }
             }
 
-            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 if (filtered.isEmpty()) {
                     SolaceEmptyState(
                         icon = Icons.Rounded.Terminal,

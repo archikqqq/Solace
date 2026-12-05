@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.io.IOException
+import com.v2nox.app.ui.components.SegmentedListItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -87,25 +88,20 @@ internal fun SettingsScreen(
         )
         LazyColumn(
             modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = FloatingDockContentPadding),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
                 Text("ОФОРМЛЕНИЕ", Modifier.padding(bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             item {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SolaceThemeMode.entries.forEachIndexed { index, mode ->
-                        SegmentedButton(
-                            selected = settings.themeMode == mode,
-                            onClick = { save { repository.setThemeMode(mode) } },
-                            shape = SegmentedButtonDefaults.itemShape(index, SolaceThemeMode.entries.size),
-                            icon = {},
-                            label = { Text(when (mode) { SolaceThemeMode.SYSTEM -> "Система"; SolaceThemeMode.LIGHT -> "Светлая"; SolaceThemeMode.DARK -> "Тёмная"; SolaceThemeMode.OLED_BLACK -> "OLED" }) },
-                        )
-                    }
-                }
+                ExpressiveButtonGroup(
+                    options = listOf("Система", "Светлая", "Тёмная", "OLED"),
+                    selectedIndex = settings.themeMode.ordinal,
+                    onSelect = { index -> save { repository.setThemeMode(SolaceThemeMode.entries[index]) } },
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                )
             }
             item {
                 ExpressiveSwitchRow(
@@ -114,7 +110,7 @@ internal fun SettingsScreen(
                     icon = { Icon(Icons.Rounded.BrightnessAuto, null) },
                     checked = settings.followSystem,
                     onCheckedChange = { save { repository.setFollowSystem(it) } },
-                    shape = groupedShape(0, 3),
+                    shape = groupedShape(0, 4),
                 )
             }
             item {
@@ -125,7 +121,7 @@ internal fun SettingsScreen(
                     checked = if (settings.followSystem) systemDarkTheme else settings.darkTheme,
                     enabled = !settings.followSystem,
                     onCheckedChange = { save { repository.setDarkTheme(it) } },
-                    shape = groupedShape(1, 3),
+                    shape = groupedShape(1, 4),
                 )
             }
             item {
@@ -136,7 +132,18 @@ internal fun SettingsScreen(
                     checked = settings.dynamicColor,
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     onCheckedChange = { save { repository.setDynamicColor(it) } },
-                    shape = groupedShape(2, 3),
+                    shape = groupedShape(2, 4),
+                )
+            }
+            item {
+                ExpressiveSwitchRow(
+                    title = "Эффект матового стекла (Frosted Glass)",
+                    subtitle = if (Build.VERSION.SDK_INT >= 31) "Полупрозрачные поверхности с размытием фона и обоев"
+                        else "Полупрозрачные поверхности; размытие доступно с Android 12",
+                    icon = { Icon(Icons.Rounded.BlurOn, null) },
+                    checked = settings.frostedGlass,
+                    onCheckedChange = { save { repository.setFrostedGlass(it) } },
+                    shape = groupedShape(3, 4),
                 )
             }
             item {
@@ -160,7 +167,7 @@ internal fun SettingsScreen(
             }
             if (settings.wallpaperPath != null) {
                 item {
-                    ExpressiveCard(contentPadding = PaddingValues(16.dp)) {
+                    ExpressiveCard {
                         Text("Размытие обоев", style = MaterialTheme.typography.titleSmall)
                         Slider(
                             value = settings.wallpaperBlurDpOverride ?: settings.effectStrength.blurDp.toFloat(),
@@ -187,11 +194,15 @@ internal fun SettingsScreen(
                     icon = { Icon(Icons.Rounded.Sync, null) },
                     checked = happEnabled,
                     onCheckedChange = { save { HappSpoof.setEnabled(context, it) } },
-                    shape = groupedShape(0, 1),
+                    shape = groupedShape(0, 3),
                 )
             }
-            item { ExpressiveActionButton(text = "Правила маршрутизации", onClick = onRouting, modifier = Modifier.fillMaxWidth()) }
-            item { ExpressiveActionButton(text = "Раздельное туннелирование", onClick = onSplitTunneling, modifier = Modifier.fillMaxWidth()) }
+            item { SegmentedListItem(headline = "Правила маршрутизации", index = 1, count = 3,
+                leadingContent = { Icon(Icons.Rounded.Route, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onRouting) }
+            item { SegmentedListItem(headline = "Раздельное туннелирование", index = 2, count = 3,
+                leadingContent = { Icon(Icons.Rounded.Apps, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onSplitTunneling) }
             item {
                 Text("ПОДКЛЮЧЕНИЕ", Modifier.padding(top = 28.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -203,7 +214,7 @@ internal fun SettingsScreen(
                     icon = { Icon(Icons.Rounded.NetworkPing, null) },
                     checked = settings.autoPingOnConnect,
                     onCheckedChange = { save { repository.setAutoPingOnConnect(it) } },
-                    shape = groupedShape(0, 1),
+                    shape = groupedShape(0, 4),
                 )
             }
             item {
@@ -211,11 +222,15 @@ internal fun SettingsScreen(
                     title = "Уровень журнала Xray", value = settings.xrayLogLevel,
                     options = listOf("none", "error", "warning", "info", "debug"),
                     onSelect = { save { repository.setXrayLogLevel(it) } },
-                    shape = groupedShape(0, 1),
+                    shape = groupedShape(1, 4),
                 )
             }
-            item { ExpressiveActionButton(text = "Открыть журнал", onClick = onLogs, modifier = Modifier.fillMaxWidth()) }
-            item { ExpressiveActionButton(text = "О приложении", onClick = onAbout, modifier = Modifier.fillMaxWidth()) }
+            item { SegmentedListItem(headline = "Открыть журнал", index = 2, count = 4,
+                leadingContent = { Icon(Icons.Rounded.Terminal, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onLogs) }
+            item { SegmentedListItem(headline = "О приложении", index = 3, count = 4,
+                leadingContent = { Icon(Icons.Rounded.Info, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onAbout) }
             item {
                 Text("МАРШРУТИЗАЦИЯ", Modifier.padding(top = 28.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -338,7 +353,7 @@ private fun WallpaperSettingsCard(
     ExpressiveCard(
         modifier = modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Text("Фон приложения", style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
@@ -351,24 +366,13 @@ private fun WallpaperSettingsCard(
             )
             Spacer(Modifier.height(12.dp))
             Text("Сила эффекта", style = MaterialTheme.typography.labelLarge)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                WallpaperEffectStrength.entries.forEachIndexed { index, strength ->
-                    SegmentedButton(
-                        selected = settings.effectStrength == strength,
-                        onClick = { onStrengthChange(strength) },
-                        enabled = !busy,
-                        shape = SegmentedButtonDefaults.itemShape(index, WallpaperEffectStrength.entries.size),
-                        icon = {},
-                        label = {
-                            Text(when (strength) {
-                                WallpaperEffectStrength.LIGHT -> "Слабо"
-                                WallpaperEffectStrength.MEDIUM -> "Средне"
-                                WallpaperEffectStrength.STRONG -> "Сильно"
-                            })
-                        },
-                    )
-                }
-            }
+            ExpressiveButtonGroup(
+                options = listOf("Слабо", "Средне", "Сильно"),
+                selectedIndex = settings.effectStrength.ordinal,
+                onSelect = { if (!busy) onStrengthChange(WallpaperEffectStrength.entries[it]) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !busy,
+            )
             Spacer(Modifier.height(8.dp))
         }
         FilledTonalButton(

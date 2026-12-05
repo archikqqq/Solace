@@ -1,4 +1,7 @@
 package com.v2nox.app
+import com.v2nox.app.ui.components.frostedSurface
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.material.icons.automirrored.rounded.Sort
 
 import android.content.ClipboardManager
 import android.content.Context
@@ -291,12 +294,12 @@ internal fun ProfilesScreen(
                                 .fillMaxSize()
                                 .navigationBarsPadding(),
                             contentPadding = PaddingValues(
-                                start = 20.dp,
-                                end = 20.dp,
+                                start = 16.dp,
+                                end = 16.dp,
                                 top = 8.dp,
                                 bottom = FloatingDockContentPadding + 68.dp,
                             ),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             state.errorMessage?.let { message ->
                                 item(key = "error") {
@@ -361,7 +364,7 @@ internal fun ProfilesScreen(
                                                     haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                                     sortByLatency = it
                                                 },
-                                                icon = { Icon(Icons.Rounded.Sort, null, Modifier.size(18.dp)) },
+                                                icon = { Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(18.dp)) },
                                                 weight = 1f,
                                             )
                                             if (availableProtocols.size > 1) {
@@ -581,16 +584,7 @@ internal fun ProfilesScreen(
  * New M3E segmented lists use [segmentedItemShape] (20.dp / 4.dp).
  */
 internal fun groupedShape(index: Int, count: Int): RoundedCornerShape {
-    val outer = 24.dp
-    val inner = 6.dp
-    val isFirst = index == 0
-    val isLast = index >= count - 1
-    return RoundedCornerShape(
-        topStart = if (isFirst) outer else inner,
-        topEnd = if (isFirst) outer else inner,
-        bottomStart = if (isLast) outer else inner,
-        bottomEnd = if (isLast) outer else inner,
-    )
+    return segmentedItemShape(index, count)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -608,12 +602,13 @@ private fun SubscriptionHeader(
     val cs = MaterialTheme.colorScheme
     Surface(
         shape = segmentedItemShape(0, 1),
-        color = cs.surfaceContainerLow,
+        color = Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 6.dp),
+            .padding(top = 14.dp, bottom = 6.dp)
+            .frostedSurface(segmentedItemShape(0, 1), cs.surfaceContainer),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(subscription.name, style = MaterialTheme.typography.titleMediumEmphasized)
@@ -621,7 +616,7 @@ private fun SubscriptionHeader(
                         val gb = 1024.0 * 1024 * 1024
                         val used = subscription.uploadBytes.toDouble() + subscription.downloadBytes.toDouble()
                         Text(
-                            text = String.format(Locale.getDefault(), "Использовано %.2f / %.2f ГБ", used / gb, subscription.totalBytes / gb),
+                            text = String.format(LocalLocale.current.platformLocale, "Использовано %.2f / %.2f ГБ", used / gb, subscription.totalBytes / gb),
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = cs.onSurfaceVariant,
                         )

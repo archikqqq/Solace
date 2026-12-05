@@ -10,6 +10,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import com.v2nox.app.ui.components.FrostedBackdrop
+import com.v2nox.app.ui.components.LocalFrostedBackdrop
+import com.v2nox.app.ui.components.captureFrostedBackdrop
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -57,92 +61,96 @@ internal fun MainScreen(
         }
     }
     // The dock overlays content; scroll containers reserve trailing space for it.
-    Box(modifier.fillMaxSize()) {
-        WallpaperBackground(
-            path = appearance.wallpaperPath,
-            revision = appearance.wallpaperRevision,
-            strength = appearance.effectStrength,
-            modifier = Modifier.matchParentSize(),
-            isHome = destination == MainDestination.Home,
-            blurDpOverride = appearance.wallpaperBlurDpOverride,
-            dimAlphaOverride = appearance.wallpaperDimOverride,
-        )
-        Scaffold(
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onBackground,
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-        ) { padding ->
-            val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
-                .padding(padding).consumeWindowInsets(padding)
-            when (destination) {
-                MainDestination.Home -> Dashboard(
-                    state = state,
-                    onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
-                    onServers = { destination = MainDestination.Servers },
-                    onPing = { contextHaptic(view); viewModel.refreshPing() },
-                    onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
-                    onToggleRussiaRouting = { enabled ->
-                        tabHaptic(view)
-                        viewModel.setRouteRussiaDirect(enabled)
-                    },
-                    onDismissError = viewModel::dismissError,
-                    modifier = screenModifier,
-                )
-                MainDestination.Servers -> ProfilesScreen(
-                    state = state,
-                    onSelect = { contextHaptic(view); viewModel.selectConfig(it) },
-                    onDelete = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.deleteConfig(it) },
-                    onRename = viewModel::renameConfig,
-                    onImport = viewModel::importFromClipboard,
-                    onAddSubscription = viewModel::addSubscription,
-                    onRefreshSubscription = viewModel::refreshSubscription,
-                    onDeleteSubscription = viewModel::deleteSubscription,
-                    onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions,
-                    onPingServer = { contextHaptic(view); viewModel.pingServer(it) },
-                    onPingAll = { contextHaptic(view); viewModel.pingAllServers() },
-                    onDismissError = viewModel::dismissError,
-                    onEditConfig = { editingConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.ConfigEditor },
-                    onShowQr = { displayedQrConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.QrDisplay },
-                    onOpenQrScanner = { returnDestination = MainDestination.Servers; destination = MainDestination.QrScanner },
-                    modifier = screenModifier,
-                )
-                MainDestination.Settings -> SettingsScreen(
-                    appearance, appearanceRepository,
-                    onRouting = { destination = MainDestination.Routing },
-                    onSplitTunneling = { destination = MainDestination.SplitTunneling },
-                    onLogs = { destination = MainDestination.Logs },
-                    onAbout = { destination = MainDestination.About },
-                    modifier = screenModifier,
-                )
-                MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
-                    ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
-                } ?: ProfilesScreen(state, onSelect = viewModel::selectConfig, onDelete = viewModel::deleteConfig, onRename = viewModel::renameConfig,
-                    onImport = viewModel::importFromClipboard, onAddSubscription = viewModel::addSubscription,
-                    onRefreshSubscription = viewModel::refreshSubscription, onDeleteSubscription = viewModel::deleteSubscription,
-                    onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions, onPingServer = viewModel::pingServer,
-                    onPingAll = viewModel::pingAllServers, onDismissError = viewModel::dismissError, modifier = screenModifier)
-                MainDestination.QrDisplay -> state.savedConfigs.firstOrNull { it.id == displayedQrConfigId }?.let { config ->
-                    QrDisplayScreen(config, onBack = { destination = returnDestination }, modifier = screenModifier)
+    val wallpaperLayer = rememberGraphicsLayer()
+    val backdrop = remember(wallpaperLayer) { FrostedBackdrop(wallpaperLayer) }
+    CompositionLocalProvider(LocalFrostedBackdrop provides backdrop.takeIf { appearance.frostedGlass }) {
+        Box(modifier.fillMaxSize()) {
+            WallpaperBackground(
+                path = appearance.wallpaperPath,
+                revision = appearance.wallpaperRevision,
+                strength = appearance.effectStrength,
+                modifier = Modifier.matchParentSize().captureFrostedBackdrop(backdrop.takeIf { appearance.frostedGlass }),
+                isHome = destination == MainDestination.Home,
+                blurDpOverride = appearance.wallpaperBlurDpOverride,
+                dimAlphaOverride = appearance.wallpaperDimOverride,
+            )
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+            ) { padding ->
+                val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
+                    .padding(padding).consumeWindowInsets(padding)
+                when (destination) {
+                    MainDestination.Home -> Dashboard(
+                        state = state,
+                        onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
+                        onServers = { destination = MainDestination.Servers },
+                        onPing = { contextHaptic(view); viewModel.refreshPing() },
+                        onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
+                        onToggleRussiaRouting = { enabled ->
+                            tabHaptic(view)
+                            viewModel.setRouteRussiaDirect(enabled)
+                        },
+                        onDismissError = viewModel::dismissError,
+                        modifier = screenModifier,
+                    )
+                    MainDestination.Servers -> ProfilesScreen(
+                        state = state,
+                        onSelect = { contextHaptic(view); viewModel.selectConfig(it) },
+                        onDelete = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); viewModel.deleteConfig(it) },
+                        onRename = viewModel::renameConfig,
+                        onImport = viewModel::importFromClipboard,
+                        onAddSubscription = viewModel::addSubscription,
+                        onRefreshSubscription = viewModel::refreshSubscription,
+                        onDeleteSubscription = viewModel::deleteSubscription,
+                        onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions,
+                        onPingServer = { contextHaptic(view); viewModel.pingServer(it) },
+                        onPingAll = { contextHaptic(view); viewModel.pingAllServers() },
+                        onDismissError = viewModel::dismissError,
+                        onEditConfig = { editingConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.ConfigEditor },
+                        onShowQr = { displayedQrConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.QrDisplay },
+                        onOpenQrScanner = { returnDestination = MainDestination.Servers; destination = MainDestination.QrScanner },
+                        modifier = screenModifier,
+                    )
+                    MainDestination.Settings -> SettingsScreen(
+                        appearance, appearanceRepository,
+                        onRouting = { destination = MainDestination.Routing },
+                        onSplitTunneling = { destination = MainDestination.SplitTunneling },
+                        onLogs = { destination = MainDestination.Logs },
+                        onAbout = { destination = MainDestination.About },
+                        modifier = screenModifier,
+                    )
+                    MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                    MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                    MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier.padding(bottom = FloatingDockContentPadding))
+                    MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                    MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
+                        ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
+                    } ?: ProfilesScreen(state, onSelect = viewModel::selectConfig, onDelete = viewModel::deleteConfig, onRename = viewModel::renameConfig,
+                        onImport = viewModel::importFromClipboard, onAddSubscription = viewModel::addSubscription,
+                        onRefreshSubscription = viewModel::refreshSubscription, onDeleteSubscription = viewModel::deleteSubscription,
+                        onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions, onPingServer = viewModel::pingServer,
+                        onPingAll = viewModel::pingAllServers, onDismissError = viewModel::dismissError, modifier = screenModifier)
+                    MainDestination.QrDisplay -> state.savedConfigs.firstOrNull { it.id == displayedQrConfigId }?.let { config ->
+                        QrDisplayScreen(config, onBack = { destination = returnDestination }, modifier = screenModifier)
+                    }
+                    MainDestination.QrScanner -> QrScannerScreen(
+                        onScanned = { viewModel.importFromClipboard(it); destination = returnDestination },
+                        onBack = { destination = returnDestination }, modifier = screenModifier.padding(bottom = FloatingDockContentPadding),
+                    )
                 }
-                MainDestination.QrScanner -> QrScannerScreen(
-                    onScanned = { viewModel.importFromClipboard(it); destination = returnDestination },
-                    onBack = { destination = returnDestination }, modifier = screenModifier,
-                )
             }
+            FloatingNavigationDock(
+                selected = when (destination) {
+                    MainDestination.Home -> MainDestination.Home
+                    MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> MainDestination.Servers
+                    else -> MainDestination.Settings
+                },
+                onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
-        FloatingNavigationDock(
-            selected = when (destination) {
-                MainDestination.Home -> MainDestination.Home
-                MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> MainDestination.Servers
-                else -> MainDestination.Settings
-            },
-            onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
     }
 }
 
@@ -156,9 +164,9 @@ private fun contextHaptic(view: View) {
     view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
 }
 
-/** Tab switch feedback: SEGMENT_TICK (API 30+) matches the segmented-control feel; falls back to CONTEXT_CLICK. */
+/** Tab switch feedback uses the platform segment tick on Android 14+. */
 private fun tabHaptic(view: View) {
     view.performHapticFeedback(
-        if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
+        if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CONTEXT_CLICK
     )
 }

@@ -1,4 +1,5 @@
 package com.v2nox.app
+import com.v2nox.app.ui.components.frostedSurface
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -83,11 +84,11 @@ internal fun ProfileCard(
         label = "profileCardScale",
     )
     val container by animateColorAsState(
-        targetValue = if (selected) scheme.secondaryContainer else scheme.surfaceContainer,
+        targetValue = if (selected) scheme.surfaceContainerHigh else scheme.surfaceContainer,
         animationSpec = SolaceStandardMotion.defaultEffectsSpec(),
         label = "profileSelection",
     )
-    val contentColor = if (selected) scheme.onSecondaryContainer else scheme.onSurface
+    val contentColor = scheme.onSurface
     val details = remember(config) { profileBadges(config) }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -105,7 +106,7 @@ internal fun ProfileCard(
         shape = segmentedItemShape(index, count),
         interactionSource = interactionSource,
         colors = CardDefaults.cardColors(
-            containerColor = container,
+            containerColor = Color.Transparent,
             contentColor = contentColor,
         ),
         modifier = modifier
@@ -114,6 +115,7 @@ internal fun ProfileCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .then(Modifier.frostedSurface(segmentedItemShape(index, count), container))
             .semantics {
                 this.selected = selected
                 role = Role.RadioButton
@@ -122,7 +124,7 @@ internal fun ProfileCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
