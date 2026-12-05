@@ -1,25 +1,29 @@
 package com.v2nox.app
 
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.TrafficStats
 import android.net.VpnService
 import android.os.IBinder
-import android.app.Application
+import android.os.Process
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -29,10 +33,20 @@ data class MainUiState(
     val savedConfigs: List<ServerConfig> = emptyList(),
     val subscriptions: List<SubscriptionConfig> = emptyList(),
     val refreshingSubscriptionId: String? = null,
+    val isRefreshingAll: Boolean = false,
+    val isAddingSubscription: Boolean = false,
+    val isInitialLoading: Boolean = true,
     val errorMessage: String? = null,
     val pingResults: Map<String, Long> = emptyMap(),
     val pingingServerId: String? = null,
     val routeRussiaDirect: Boolean = false,
+    val splitTunnelEnabled: Boolean = false,
+    val splitTunnelCount: Int = 0,
+    val connectedSinceMs: Long? = null,
+    val downloadBytesPerSec: Long = 0L,
+    val uploadBytesPerSec: Long = 0L,
+    val sessionDownloadBytes: Long = 0L,
+    val sessionUploadBytes: Long = 0L,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -48,13 +62,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var service: V2NoxVpnService? = null
     private var boundContext: Context? = null
     private var pendingConfig: ServerConfig? = null
+    private var trafficJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            VpnStateHolder.state.collect { state ->
+                mutableUiState.value = mutableUiState.value.copy(vpnState = state)
+                if (state == VpnState.CONNECTED) {
+                    startTrafficMonitor()
+                } else {
+                    stopTrafficMonitor()
+                }
+            }
+        }
+        viewModelScope.launch {
+            VpnStateHolder.connectedSinceMs.collect { since ->
+                mutableUiState.value = mutableUiState.value.copy(connectedSinceMs = since)
+            }
+        }
         viewModelScope.launch {
             appearanceRepository.settings
                 .catch { }
                 .collect { settings ->
-                    mutableUiState.value = mutableUiState.value.copy(routeRussiaDirect = settings.routeRussiaDirect)
+                    mutableUiState.value = mutableUiState.value.copy(
+                        routeRussiaDirect = settings.routeRussiaDirect,
+                        splitTunnelEnabled = settings.splitTunnelEnabled,
+                        splitTunnelCount = settings.splitTunnelApps.size,
+                    )
                 }
         }
         viewModelScope.launch {
@@ -71,9 +105,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mutableUiState.value = mutableUiState.value.copy(
                     savedConfigs = configs,
                     activeConfig = configs.firstOrNull { it.id == activeId },
+                    isInitialLoading = false,
                 )
             }
         }
+    }
+
+    private fun startTrafficMonitor() {
+        if (trafficJob?.isActive == true) return
+        trafficJob = viewModelScope.launch {
+            val uid = Process.myUid()
+            var baseRx = TrafficStats.getUidRxBytes(uid).takeIf { it >= 0 } ?: 0L
+            var baseTx = TrafficStats.getUidTxBytes(uid).takeIf { it >= 0 } ?: 0L
+            var prevRx = baseRx
+            var prevTx = baseTx
+            while (isActive) {
+                delay(1_000L)
+                val nowRx = TrafficStats.getUidRxBytes(uid).takeIf { it >= 0 } ?: prevRx
+                val nowTx = TrafficStats.getUidTxBytes(uid).takeIf { it >= 0 } ?: prevTx
+                val downSpeed = (nowRx - prevRx).coerceAtLeast(0L)
+                val upSpeed = (nowTx - prevTx).coerceAtLeast(0L)
+                prevRx = nowRx
+                prevTx = nowTx
+                mutableUiState.value = mutableUiState.value.copy(
+                    downloadBytesPerSec = downSpeed,
+                    uploadBytesPerSec = upSpeed,
+                    sessionDownloadBytes = (nowRx - baseRx).coerceAtLeast(0L),
+                    sessionUploadBytes = (nowTx - baseTx).coerceAtLeast(0L),
+                )
+            }
+        }
+    }
+
+    private fun stopTrafficMonitor() {
+        trafficJob?.cancel()
+        trafficJob = null
+        mutableUiState.value = mutableUiState.value.copy(
+            downloadBytesPerSec = 0L,
+            uploadBytesPerSec = 0L,
+            sessionDownloadBytes = 0L,
+            sessionUploadBytes = 0L,
+        )
     }
 
     private val connection = object : ServiceConnection {
@@ -91,6 +163,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             pendingConfig?.also { pendingConfig = null; instance.startVpn(it) }
         }
         override fun onServiceDisconnected(name: ComponentName?) { service = null }
+    }
+
+    fun dismissError() {
+        mutableUiState.value = mutableUiState.value.copy(errorMessage = null)
     }
 
     fun setRouteRussiaDirect(enabled: Boolean) {
@@ -134,9 +210,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addSubscription(url: String) {
+        if (mutableUiState.value.isAddingSubscription) return
+        mutableUiState.value = mutableUiState.value.copy(isAddingSubscription = true, errorMessage = null)
         viewModelScope.launch {
             try {
-                mutableUiState.value = mutableUiState.value.copy(errorMessage = null)
                 val subscription = subscriptionRepository.add(url).getOrThrow()
                 if (serverRepository.activeServerId.first() == null) {
                     serverRepository.servers.first().firstOrNull { it.subscriptionId == subscription.id }?.let {
@@ -148,6 +225,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mutableUiState.value = mutableUiState.value.copy(
                     errorMessage = e.message ?: "Не удалось добавить подписку",
                 )
+            } finally {
+                mutableUiState.value = mutableUiState.value.copy(isAddingSubscription = false)
             }
         }
     }
@@ -165,6 +244,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
             } finally {
                 mutableUiState.value = mutableUiState.value.copy(refreshingSubscriptionId = null)
+            }
+        }
+    }
+
+    fun refreshAllSubscriptions() {
+        val subs = mutableUiState.value.subscriptions
+        if (subs.isEmpty() || mutableUiState.value.isRefreshingAll) return
+        mutableUiState.value = mutableUiState.value.copy(isRefreshingAll = true, errorMessage = null)
+        viewModelScope.launch {
+            try {
+                for (sub in subs) {
+                    mutableUiState.value = mutableUiState.value.copy(refreshingSubscriptionId = sub.id)
+                    subscriptionRepository.update(sub.id)
+                }
+            } finally {
+                mutableUiState.value = mutableUiState.value.copy(
+                    refreshingSubscriptionId = null,
+                    isRefreshingAll = false,
+                )
             }
         }
     }
@@ -187,6 +285,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { serverRepository.setActiveServerId(selected.id) }
     }
 
+    fun updateConfig(updated: ServerConfig) {
+        val current = mutableUiState.value
+        mutableUiState.value = current.copy(
+            savedConfigs = current.savedConfigs.map { if (it.id == updated.id) updated else it },
+            activeConfig = if (current.activeConfig?.id == updated.id) updated else current.activeConfig,
+            errorMessage = null,
+        )
+        viewModelScope.launch { serverRepository.saveServer(updated) }
+    }
+
     fun refreshPing() {
         val state = mutableUiState.value
         val config = state.activeConfig ?: return
@@ -203,6 +311,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
             }
         }
+    }
+
+    fun pingServer(config: ServerConfig) {
+        val state = mutableUiState.value
+        if (state.pingingServerId != null) return
+        mutableUiState.value = state.copy(pingingServerId = config.id)
+        viewModelScope.launch {
+            try {
+                val result = if (state.vpnState == VpnState.CONNECTED && state.activeConfig?.id == config.id) {
+                    serverRepository.measurePing(config)
+                } else {
+                    measureTcpLatency(config.address, config.port)
+                }
+                val current = mutableUiState.value
+                if (current.savedConfigs.any { it.id == config.id }) {
+                    mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
+                }
+            } finally {
+                mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
+            }
+        }
+    }
+
+    fun pingAllServers() {
+        val state = mutableUiState.value
+        if (state.savedConfigs.isEmpty() || state.pingingServerId != null) return
+        viewModelScope.launch {
+            for (config in state.savedConfigs) {
+                mutableUiState.value = mutableUiState.value.copy(pingingServerId = config.id)
+                val result = if (mutableUiState.value.vpnState == VpnState.CONNECTED &&
+                    mutableUiState.value.activeConfig?.id == config.id
+                ) {
+                    serverRepository.measurePing(config)
+                } else {
+                    measureTcpLatency(config.address, config.port)
+                }
+                val current = mutableUiState.value
+                mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
+            }
+            mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
+        }
+    }
+
+    private suspend fun measureTcpLatency(host: String, port: Int): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val started = System.nanoTime()
+        runCatching {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), 3_000)
+            }
+            ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+        }.getOrDefault(-1L)
     }
 
     fun renameConfig(config: ServerConfig, name: String) {

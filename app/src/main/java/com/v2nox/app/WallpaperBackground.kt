@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.v2nox.app.ui.designsystem.tokens.SolaceMotion
+import com.v2nox.app.ui.theme.SolaceMotion
 import java.io.File
 
 internal enum class WallpaperEffectStrength(val blurDp: Int, private val surfaceAlpha: Float, val tintAlpha: Float) {
@@ -34,6 +35,7 @@ internal enum class WallpaperEffectStrength(val blurDp: Int, private val surface
     fun surfaceAlpha(supportsBlur: Boolean): Float = surfaceAlpha + if (supportsBlur) 0f else 0.15f
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WallpaperBackground(
     path: String?,
@@ -41,32 +43,37 @@ internal fun WallpaperBackground(
     strength: WallpaperEffectStrength,
     modifier: Modifier = Modifier,
     isHome: Boolean = true,
+    blurDpOverride: Float? = null,
+    dimAlphaOverride: Float? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val targetBlur = blurDpOverride ?: strength.blurDp.toFloat()
+    val targetDim = dimAlphaOverride ?: strength.surfaceAlpha(supportsBlur)
+
     val tabScale by animateFloatAsState(
-        targetValue = if (isHome) 1.0f else 1.07f,
-        animationSpec = SolaceMotion.spatialSpring(),
+        targetValue = if (isHome) 1.0f else 1.06f,
+        animationSpec = SolaceMotion.defaultSpatialSpec(),
         label = "wallpaperTabScale",
     )
     val blurRadius by animateDpAsState(
-        targetValue = if (isHome || !supportsBlur) 0.dp else strength.blurDp.dp,
-        animationSpec = SolaceMotion.effectsSpring(),
+        targetValue = if (!supportsBlur) 0.dp else if (isHome) (targetBlur * 0.35f).dp else targetBlur.dp,
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperBlur",
     )
     val homeVignetteAlpha by animateFloatAsState(
         targetValue = if (isHome) 1f else 0f,
-        animationSpec = SolaceMotion.effectsSpring(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperHomeVignetteAlpha",
     )
     val secondaryScrimAlpha by animateFloatAsState(
-        targetValue = if (isHome) 0f else (strength.surfaceAlpha(supportsBlur) + 0.14f).coerceAtMost(0.85f),
-        animationSpec = SolaceMotion.effectsSpring(),
+        targetValue = if (isHome) 0f else (targetDim + 0.18f).coerceAtMost(0.88f),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperSecondaryScrimAlpha",
     )
     val tintAlpha by animateFloatAsState(
         targetValue = strength.tintAlpha,
-        animationSpec = SolaceMotion.effectsSpring(),
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperTintAlpha",
     )
 
@@ -86,7 +93,7 @@ internal fun WallpaperBackground(
             Crossfade(
                 targetState = path to revision,
                 modifier = imageLayerModifier,
-                animationSpec = SolaceMotion.effectsSpring(),
+                animationSpec = SolaceMotion.defaultEffectsSpec(),
                 label = "wallpaperRevisionCrossfade",
             ) { (targetPath, targetRevision) ->
                 val request = remember(context, targetPath, targetRevision) {
@@ -98,12 +105,12 @@ internal fun WallpaperBackground(
                 var isLoaded by remember(targetPath, targetRevision) { mutableStateOf(false) }
                 val entranceAlpha by animateFloatAsState(
                     targetValue = if (isLoaded) 1f else 0f,
-                    animationSpec = SolaceMotion.effectsSpring(),
+                    animationSpec = SolaceMotion.defaultEffectsSpec(),
                     label = "wallpaperEntranceAlpha",
                 )
                 val entranceScale by animateFloatAsState(
-                    targetValue = if (isLoaded) 1.0f else 1.05f,
-                    animationSpec = SolaceMotion.spatialSpring(),
+                    targetValue = if (isLoaded) 1.0f else 1.04f,
+                    animationSpec = SolaceMotion.defaultSpatialSpec(),
                     label = "wallpaperEntranceScale",
                 )
                 AsyncImage(
@@ -121,15 +128,13 @@ internal fun WallpaperBackground(
                 )
             }
 
-            val homeVignetteBrush = remember(colors.surface, strength) {
-                val base = strength.surfaceAlpha(supportsBlur = true)
+            val homeVignetteBrush = remember(colors.surface, targetDim) {
                 Brush.verticalGradient(
-                    0.00f to colors.surface.copy(alpha = 0.48f + base * 0.35f),
-                    0.22f to colors.surface.copy(alpha = 0.18f + base * 0.20f),
-                    0.40f to colors.surface.copy(alpha = 0.06f),
-                    0.56f to colors.surface.copy(alpha = 0.22f + base * 0.25f),
-                    0.78f to colors.surface.copy(alpha = 0.52f + base * 0.35f),
-                    1.00f to colors.surface.copy(alpha = 0.62f + base * 0.30f),
+                    0.00f to colors.surface.copy(alpha = (0.44f + targetDim * 0.40f).coerceAtMost(0.92f)),
+                    0.24f to colors.surface.copy(alpha = (0.18f + targetDim * 0.24f).coerceAtMost(0.80f)),
+                    0.46f to colors.surface.copy(alpha = (0.10f + targetDim * 0.16f).coerceAtMost(0.70f)),
+                    0.72f to colors.surface.copy(alpha = (0.45f + targetDim * 0.35f).coerceAtMost(0.90f)),
+                    1.00f to colors.surface.copy(alpha = (0.64f + targetDim * 0.30f).coerceAtMost(0.94f)),
                 )
             }
 

@@ -71,8 +71,8 @@ class V2NoxVpnService : VpnService() {
                                 }
                                 error("Сначала выберите сервер")
                             }
-                        val routeRussiaDirect = AppearanceRepository(applicationContext).settings.first().routeRussiaDirect
-                        startVpnInternal(config, routeRussiaDirect)
+                        val settings = AppearanceRepository(applicationContext).settings.first()
+                        startVpnInternal(config, settings)
                     } catch (exception: Exception) {
                         if (exception is CancellationException) throw exception
                         failVpn(exception.message ?: "Не удалось загрузить активный сервер")
@@ -107,21 +107,30 @@ class V2NoxVpnService : VpnService() {
         serviceScope.launch {
             operationMutex.withLock {
                 if (!destroyed) {
-                    val routeRussiaDirect = AppearanceRepository(applicationContext).settings.first().routeRussiaDirect
-                    startVpnInternal(config, routeRussiaDirect)
+                    val settings = AppearanceRepository(applicationContext).settings.first()
+                    startVpnInternal(config, settings)
                 }
             }
         }
     }
 
-    private fun startVpnInternal(config: ServerConfig, routeRussiaDirect: Boolean) {
+    private fun startVpnInternal(config: ServerConfig, settings: AppearanceSettings) {
         releaseTunnel()
         mutableError.value = null
+        VpnStateHolder.mutableConnectedSinceMs.value = null
         VpnStateHolder.mutableState.value = VpnState.CONNECTING
+        SolaceLogBuffer.append("INFO", "VPN", "Подключение к ${config.name} (${config.protocol})")
         try {
             startForeground(NOTIFICATION_ID, buildNotification("Подключение…"))
             val session = VpnTunnelConfig.create(config)
-            val xray = session.xrayConfig(config, this, routeRussiaDirect)
+            val xray = session.xrayConfig(
+                config = config,
+                context = this,
+                routeRussiaDirect = settings.routeRussiaDirect,
+                customDirectRules = settings.customDirectRules,
+                customProxyRules = settings.customProxyRules,
+                logLevel = settings.xrayLogLevel,
+            )
             geoAssets = XrayGeoAssets.prepare(this, xray)
             Libv2ray.initCoreEnv((geoAssets ?: filesDir).absolutePath, "")
             val controller = Libv2ray.newCoreController(coreCallbacks)
@@ -133,7 +142,7 @@ class V2NoxVpnService : VpnService() {
             bridgeConfig = yaml
             yaml.writeText(session.hevConfig())
 
-            val established = Builder()
+            val builder = Builder()
                 .setSession(config.name)
                 .setMtu(VpnTunnelConfig.MTU)
                 .addAddress(VpnTunnelConfig.TUN_IPV4, 32)
@@ -141,9 +150,24 @@ class V2NoxVpnService : VpnService() {
                 .addRoute("0.0.0.0", 0)
                 .addRoute("::", 0)
                 .addDnsServer(VpnTunnelConfig.DNS_IPV4)
+            if (settings.splitTunnelEnabled && settings.splitTunnelApps.isNotEmpty()) {
+                if (settings.splitTunnelBypassMode) {
+                    builder.addDisallowedApplication(packageName)
+                    settings.splitTunnelApps.forEach { pkg ->
+                        if (pkg != packageName) runCatching { builder.addDisallowedApplication(pkg) }
+                    }
+                    SolaceLogBuffer.append("INFO", "Split", "Исключено приложений: ${settings.splitTunnelApps.size}")
+                } else {
+                    settings.splitTunnelApps.forEach { pkg ->
+                        if (pkg != packageName) runCatching { builder.addAllowedApplication(pkg) }
+                    }
+                    SolaceLogBuffer.append("INFO", "Split", "Проксируются только выбранные приложения: ${settings.splitTunnelApps.size}")
+                }
+            } else {
                 // Native Xray sockets and its upstream DNS must not loop back into TUN.
-                .addDisallowedApplication(packageName)
-                .establish() ?: error("Не удалось создать VPN-интерфейс")
+                builder.addDisallowedApplication(packageName)
+            }
+            val established = builder.establish() ?: error("Не удалось создать VPN-интерфейс")
             tunInterface = established
             check(TProxyService.TProxyStartService(yaml.absolutePath, established.fd)) {
                 "Не удалось запустить tun2socks"
@@ -152,7 +176,9 @@ class V2NoxVpnService : VpnService() {
             check(TProxyService.TProxyIsRunning()) { "Мост tun2socks завершился при запуске" }
 
             ActiveProxyLatency.start(config.id, session.socks)
+            VpnStateHolder.mutableConnectedSinceMs.value = System.currentTimeMillis()
             VpnStateHolder.mutableState.value = VpnState.CONNECTED
+            SolaceLogBuffer.append("INFO", "VPN", "Туннель активен: ${config.name}")
             updateNotification("Подключено: ${config.name}")
             monitorBridge()
         } catch (exception: Exception) {
@@ -187,6 +213,7 @@ class V2NoxVpnService : VpnService() {
     }
 
     private fun failVpn(message: String) {
+        SolaceLogBuffer.append("ERROR", "VPN", message)
         mutableError.value = message
         stopVpnInternal()
     }
@@ -194,8 +221,10 @@ class V2NoxVpnService : VpnService() {
     private fun stopVpnInternal() {
         if (VpnStateHolder.mutableState.value != VpnState.DISCONNECTED) {
             VpnStateHolder.mutableState.value = VpnState.STOPPING
+            SolaceLogBuffer.append("INFO", "VPN", "Остановка туннеля")
         }
         releaseTunnel()
+        VpnStateHolder.mutableConnectedSinceMs.value = null
         VpnStateHolder.mutableState.value = VpnState.DISCONNECTED
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -276,9 +305,20 @@ class V2NoxVpnService : VpnService() {
         // The Xray environment and the HEV worker are process-wide.
         private val operationMutex = Mutex()
         private val coreCallbacks = object : CoreCallbackHandler {
-            override fun startup() = 0L
-            override fun shutdown() = 0L
-            override fun onEmitStatus(code: Long, message: String?) = 0L
+            override fun startup(): Long {
+                SolaceLogBuffer.append("INFO", "Xray", "Ядро Xray запущено")
+                return 0L
+            }
+            override fun shutdown(): Long {
+                SolaceLogBuffer.append("INFO", "Xray", "Ядро Xray остановлено")
+                return 0L
+            }
+            override fun onEmitStatus(code: Long, message: String?): Long {
+                if (!message.isNullOrBlank()) {
+                    SolaceLogBuffer.append("CORE", "Xray:$code", message)
+                }
+                return 0L
+            }
         }
         const val CHANNEL_ID = "v2nox_vpn"
         const val ACTION_START = "com.v2nox.app.action.START_VPN"

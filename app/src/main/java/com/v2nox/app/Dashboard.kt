@@ -1,31 +1,97 @@
 package com.v2nox.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import java.time.LocalTime
+import androidx.graphics.shapes.Morph
+import com.v2nox.app.ui.components.MorphingPolygonShape
+import com.v2nox.app.ui.components.SegmentedColumn
+import com.v2nox.app.ui.components.SegmentedListItem
+import com.v2nox.app.ui.components.SegmentedSectionHeader
+import com.v2nox.app.ui.components.SegmentedSwitchItem
+import com.v2nox.app.ui.components.SolaceErrorBanner
+import com.v2nox.app.ui.components.SolaceWavyLinearProgress
+import com.v2nox.app.ui.components.segmentedItemShape
+import com.v2nox.app.ui.designsystem.tokens.LocalSolaceExtendedColors
+import com.v2nox.app.ui.theme.SolaceMotion
 import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun Dashboard(
     state: MainUiState,
@@ -33,166 +99,535 @@ internal fun Dashboard(
     onServers: () -> Unit,
     onPing: () -> Unit,
     onQuickSelect: (ServerConfig) -> Unit,
+    onToggleRussiaRouting: (Boolean) -> Unit = {},
+    onOpenLogs: () -> Unit = {},
+    onDismissError: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     val busy = state.vpnState == VpnState.CONNECTING || state.vpnState == VpnState.STOPPING
+    val connected = state.vpnState == VpnState.CONNECTED
+
     Column(
-        modifier.navigationBarsPadding().verticalScroll(rememberScrollState())
-            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = FloatingDockContentPadding),
+        modifier
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = FloatingDockContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            Text(rememberDashboardGreeting(), style = MaterialTheme.typography.headlineMedium)
-            Spacer(Modifier.height(12.dp))
-            ConnectionStatus(state.vpnState)
+        // Header Row: Greeting + Live Connection Status + Quick Logs Access
+        Row(
+            modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = rememberDashboardGreeting(),
+                    style = MaterialTheme.typography.headlineMediumEmphasized,
+                )
+                ConnectionStatusPill(state.vpnState)
+            }
+            FilledTonalIconButton(
+                onClick = onOpenLogs,
+                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurfaceVariant,
+                ),
+            ) {
+                Icon(Icons.Rounded.Terminal, contentDescription = "Журнал работы")
+            }
         }
-        Spacer(Modifier.height(32.dp))
-        ExpressivePowerButton(state.vpnState, onToggle)
+
+        Spacer(Modifier.height(28.dp))
+
+        // Hero M3E Morphing Connect Button
+        HeroMorphConnectButton(
+            state = state.vpnState,
+            onClick = onToggle,
+        )
+
         Spacer(Modifier.height(20.dp))
+
         Text(
-            when (state.vpnState) {
+            text = when (state.vpnState) {
                 VpnState.CONNECTED -> "Вы под защитой"
                 VpnState.CONNECTING -> "Создаём защищённое соединение"
                 VpnState.STOPPING -> "Завершаем соединение"
                 VpnState.DISCONNECTED -> "Подключитесь к свободному интернету"
             },
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLargeEmphasized,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            when (state.vpnState) {
-                VpnState.CONNECTED -> "Нажмите, чтобы отключить VPN"
-                VpnState.CONNECTING, VpnState.STOPPING -> "Это займёт немного времени"
-                VpnState.DISCONNECTED -> "Нажмите кнопку для подключения"
+            text = when (state.vpnState) {
+                VpnState.CONNECTED -> "Нажмите на кнопку, чтобы отключить VPN"
+                VpnState.CONNECTING, VpnState.STOPPING -> "Настраиваем маршруты и туннель…"
+                VpnState.DISCONNECTED -> state.activeConfig?.let { "Готов профиль «${it.name}»" }
+                    ?: "Выберите или добавьте профиль сервера"
             },
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
-        if (busy) {
-            Spacer(Modifier.height(16.dp))
-            LinearWavyProgressIndicator(Modifier.width(180.dp))
-        }
-        Spacer(Modifier.height(32.dp))
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
-            CurrentServerCard(state.activeConfig, onServers)
-            if (state.activeConfig != null) {
-                PingAction(state, onPing, Modifier.padding(top = 8.dp))
+
+        AnimatedVisibility(
+            visible = busy,
+            enter = fadeIn(SolaceMotion.defaultEffectsSpec()) + expandVertically(SolaceMotion.defaultSpatialSpec()),
+            exit = fadeOut(SolaceMotion.fastEffectsSpec()) + shrinkVertically(SolaceMotion.defaultSpatialSpec()),
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(14.dp))
+                SolaceWavyLinearProgress(Modifier.width(196.dp))
             }
         }
+
+        // Live Telemetry Strip (visible while connected)
+        AnimatedVisibility(
+            visible = connected,
+            enter = fadeIn(SolaceMotion.defaultEffectsSpec()) + expandVertically(SolaceMotion.defaultSpatialSpec()),
+            exit = fadeOut(SolaceMotion.fastEffectsSpec()) + shrinkVertically(SolaceMotion.defaultSpatialSpec()),
+        ) {
+            TelemetryRow(
+                state = state,
+                onPing = onPing,
+                modifier = Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .padding(top = 24.dp),
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        // Quick Controls Segmented Group (Active Server + RU-Routing Quick Toggle)
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth()) {
+            SegmentedSectionHeader(title = "Быстрое управление")
+            Spacer(Modifier.height(4.dp))
+            SegmentedColumn {
+                val activeServer = state.activeConfig
+                val pingMs = activeServer?.let { state.pingResults[it.id] }
+                val pinging = activeServer != null && state.pingingServerId == activeServer.id
+                val subtitle = when {
+                    activeServer == null -> "Добавьте профиль для подключения"
+                    pinging -> "${activeServer.protocol} · замер пинга…"
+                    pingMs != null && pingMs >= 0 -> "${activeServer.protocol} · $pingMs мс"
+                    pingMs != null && pingMs < 0 -> "${activeServer.protocol} · пинг недоступен"
+                    else -> "${activeServer.protocol} · ${activeServer.address}"
+                }
+                SegmentedListItem(
+                    headline = activeServer?.name ?: "Выберите сервер",
+                    supportingText = subtitle,
+                    index = 0,
+                    count = 2,
+                    leadingContent = {
+                        Icon(Icons.Rounded.Dns, contentDescription = null)
+                    },
+                    trailingContent = {
+                        if (activeServer != null && connected) {
+                            FilledTonalIconButton(
+                                onClick = onPing,
+                                enabled = state.pingingServerId == null,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = scheme.primaryContainer,
+                                    contentColor = scheme.onPrimaryContainer,
+                                ),
+                            ) {
+                                if (pinging) {
+                                    CircularWavyProgressIndicator(Modifier.size(20.dp))
+                                } else {
+                                    Icon(Icons.Rounded.NetworkCheck, contentDescription = "Проверить пинг")
+                                }
+                            }
+                        }
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = scheme.onSurfaceVariant,
+                        )
+                    },
+                    onClick = onServers,
+                )
+
+                SegmentedSwitchItem(
+                    headline = "Маршрутизация для России",
+                    supportingText = if (state.routeRussiaDirect) {
+                        "Сайты и сервисы РФ (.ru / .рф) идут напрямую"
+                    } else {
+                        "Весь трафик направляется через VPN-туннель"
+                    },
+                    checked = state.routeRussiaDirect,
+                    onCheckedChange = onToggleRussiaRouting,
+                    index = 1,
+                    count = 2,
+                    leadingContent = {
+                        Icon(Icons.Rounded.Language, contentDescription = null)
+                    },
+                )
+            }
+        }
+
         if (state.savedConfigs.size > 1) {
             Spacer(Modifier.height(16.dp))
-            QuickServerRow(state, onQuickSelect, Modifier.widthIn(max = 520.dp).fillMaxWidth())
+            QuickServerRow(
+                state = state,
+                onSelect = onQuickSelect,
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+            )
         }
+
         state.errorMessage?.let { message ->
-            ExpressiveCard(
-                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 16.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                containerColor = scheme.errorContainer,
-                contentPadding = PaddingValues(16.dp),
-            ) {
-                Text(message, style = MaterialTheme.typography.bodyMedium, color = scheme.onErrorContainer)
-            }
+            Spacer(Modifier.height(16.dp))
+            SolaceErrorBanner(
+                message = message,
+                retryLabel = if (state.activeConfig != null && !connected && !busy) "Повторить" else null,
+                onRetry = if (state.activeConfig != null && !connected && !busy) onToggle else null,
+                onDismiss = onDismissError,
+                modifier = Modifier.widthIn(max = 520.dp),
+            )
         }
         Spacer(Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun ConnectionStatus(state: VpnState) {
-    val tone = when (state) {
-        VpnState.CONNECTED -> PillTone.Good
-        VpnState.CONNECTING, VpnState.STOPPING -> PillTone.Warning
-        VpnState.DISCONNECTED -> PillTone.Neutral
+private fun ConnectionStatusPill(state: VpnState) {
+    val ext = LocalSolaceExtendedColors.current
+    val signal = when (state) {
+        VpnState.CONNECTED -> ext.connected
+        VpnState.CONNECTING, VpnState.STOPPING -> ext.connecting
+        VpnState.DISCONNECTED -> ext.disconnected
     }
-    ExpressiveStatusPill(
-        label = when (state) {
-            VpnState.DISCONNECTED -> "Отключено"
-            VpnState.CONNECTING -> "Подключение…"
-            VpnState.CONNECTED -> "Защищено"
-            VpnState.STOPPING -> "Отключение…"
-        },
-        tone = tone,
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    val container by animateColorAsState(
+        targetValue = signal.container,
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
+        label = "statusPillContainer",
     )
-}
-
-@Composable
-private fun ExpressivePowerButton(state: VpnState, onToggle: () -> Unit) {
-    val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
-    val connected = state == VpnState.CONNECTED
-    Box(Modifier.size(168.dp), contentAlignment = Alignment.Center) {
-        ExpressiveConnectButton(
-            isConnected = connected,
-            isConnecting = busy,
-            onClick = onToggle,
-            size = 152.dp,
-            modifier = Modifier.semantics {
-                contentDescription = if (connected) "Отключить VPN" else "Подключить VPN"
-            },
-            icon = {
-                Icon(Icons.Rounded.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(46.dp))
-            },
-        )
+    val content by animateColorAsState(
+        targetValue = signal.content,
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
+        label = "statusPillContent",
+    )
+    val label = when (state) {
+        VpnState.DISCONNECTED -> "Отключено"
+        VpnState.CONNECTING -> "Подключение…"
+        VpnState.CONNECTED -> "Защищено"
+        VpnState.STOPPING -> "Отключение…"
     }
-}
 
-@Composable
-private fun CurrentServerCard(server: ServerConfig?, onServers: () -> Unit) {
-    ExpressiveCard(
-        modifier = Modifier.fillMaxWidth(),
-        onClick = onServers,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.84f),
-        contentPadding = PaddingValues(20.dp),
+    Surface(
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
-        Text("Текущий сервер", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(16.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
-                Icon(Icons.Rounded.Dns, null, Modifier.padding(12.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-            }
-            Column(Modifier.weight(1f)) {
-                Text(server?.name ?: "Выберите сервер", style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(server?.protocol ?: "Добавьте профиль для подключения", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(content),
+            )
+            Text(label, style = MaterialTheme.typography.labelLargeEmphasized)
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PingAction(state: MainUiState, onPing: () -> Unit, modifier: Modifier = Modifier) {
-    val server = state.activeConfig ?: return
-    val pinging = state.pingingServerId == server.id
-    val ping = state.pingResults[server.id]
-    val connected = state.vpnState == VpnState.CONNECTED
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FilledTonalButton(onClick = onPing, enabled = connected && state.pingingServerId == null) {
-            Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(if (pinging) "Проверяем пинг…" else "Проверить пинг")
-        }
-        if (pinging) {
-            LinearWavyProgressIndicator(Modifier.width(120.dp))
-        } else {
-            val result = when {
-                !connected -> "Для замера подключите VPN"
-                ping == null -> null
-                ping < 0 -> "Замер недоступен для этого профиля"
-                else -> "Пинг · $ping мс"
-            }
-            if (result != null) {
-                Text(
-                    result,
-                    Modifier.padding(start = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun HeroMorphConnectButton(
+    state: VpnState,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val connected = state == VpnState.CONNECTED
+    val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
+
+    // Morph between soft Cookie9Sided (idle) and Sunny/Flower badge (connected)
+    val morph = remember {
+        Morph(start = MaterialShapes.Cookie9Sided, end = MaterialShapes.Sunny)
+    }
+    val morphProgress by animateFloatAsState(
+        targetValue = if (connected) 1f else if (busy) 0.55f else 0f,
+        animationSpec = SolaceMotion.slowSpatialSpec(),
+        label = "heroMorphProgress",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = when {
+            pressed -> 0.90f
+            connected -> 1.04f
+            else -> 1f
+        },
+        animationSpec = SolaceMotion.fastSpatialSpec(),
+        label = "heroPressScale",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = when (state) {
+            VpnState.CONNECTED -> cs.primary
+            VpnState.CONNECTING, VpnState.STOPPING -> cs.primaryContainer
+            VpnState.DISCONNECTED -> cs.surfaceContainerHigh
+        },
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
+        label = "heroContainerColor",
+    )
+    val iconColor by animateColorAsState(
+        targetValue = when (state) {
+            VpnState.CONNECTED -> cs.onPrimary
+            VpnState.CONNECTING, VpnState.STOPPING -> cs.onPrimaryContainer
+            VpnState.DISCONNECTED -> cs.primary
+        },
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
+        label = "heroIconColor",
+    )
+    val auraColor by animateColorAsState(
+        targetValue = when (state) {
+            VpnState.CONNECTED -> cs.primaryContainer.copy(alpha = 0.55f)
+            VpnState.CONNECTING, VpnState.STOPPING -> cs.secondaryContainer.copy(alpha = 0.55f)
+            VpnState.DISCONNECTED -> cs.surfaceContainer.copy(alpha = 0.70f)
+        },
+        animationSpec = SolaceMotion.defaultEffectsSpec(),
+        label = "heroAuraColor",
+    )
+
+    val infiniteTransition = rememberInfiniteTransition(label = "heroSpin")
+    val slowRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = if (busy) 4_000 else 28_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "heroRotation",
+    )
+    val activeRotation = if (connected || busy) slowRotation else 0f
+    val buttonShape = MorphingPolygonShape(
+        morph = morph,
+        progress = morphProgress,
+        rotationDegrees = activeRotation,
+    )
+    val auraShape = MorphingPolygonShape(
+        morph = morph,
+        progress = morphProgress,
+        rotationDegrees = -activeRotation * 0.45f,
+    )
+
+    Box(
+        modifier = Modifier.size(196.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        // Outer soft tonal aura layer (no border, pure tonal containment)
+        Box(
+            modifier = Modifier
+                .size(184.dp)
+                .graphicsLayer {
+                    val auraScale = if (connected) 1.06f else if (busy) 1.03f else 0.96f
+                    scaleX = auraScale
+                    scaleY = auraScale
+                }
+                .clip(auraShape)
+                .background(auraColor),
+        )
+
+        Box(
+            modifier = Modifier
+                .size(152.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .clip(buttonShape)
+                .background(containerColor)
+                .clickable(
+                    interactionSource = source,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    enabled = state != VpnState.STOPPING,
+                    onClick = onClick,
+                )
+                .semantics {
+                    contentDescription = if (connected || state == VpnState.CONNECTING) {
+                        "Отключить VPN"
+                    } else {
+                        "Подключить VPN"
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (busy) {
+                CircularWavyProgressIndicator(
+                    modifier = Modifier.size(56.dp),
+                    color = iconColor,
+                    trackColor = iconColor.copy(alpha = 0.22f),
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(48.dp),
                 )
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun TelemetryRow(
+    state: MainUiState,
+    onPing: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val ext = LocalSolaceExtendedColors.current
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state.connectedSinceMs) {
+        while (state.connectedSinceMs != null) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    val elapsedSec = state.connectedSinceMs?.let { ((nowMs - it) / 1000L).coerceAtLeast(0L) } ?: 0L
+    val durationText = remember(elapsedSec) { formatDuration(elapsedSec) }
+
+    val activeId = state.activeConfig?.id
+    val pingMs = activeId?.let { state.pingResults[it] }
+    val pinging = activeId != null && state.pingingServerId == activeId
+    val pingDisplay = when {
+        pinging -> "…"
+        pingMs == null -> "Замер"
+        pingMs < 0 -> "Ошибка"
+        else -> "$pingMs мс"
+    }
+    val pingColors = when {
+        pingMs == null || pinging -> cs.surfaceContainer to cs.onSurface
+        pingMs < 0 || pingMs >= 300 -> ext.pingBad.container to ext.pingBad.content
+        pingMs >= 150 -> ext.pingMedium.container to ext.pingMedium.content
+        else -> ext.pingGood.container to ext.pingGood.content
+    }
+
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        // Tile 1: Duration
+        Surface(
+            modifier = Modifier.weight(1f),
+            shape = segmentedItemShape(0, 3),
+            color = cs.surfaceContainer,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.Timer, null, Modifier.size(15.dp), tint = cs.primary)
+                    Text("Время", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                }
+                Text(
+                    text = durationText,
+                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
+            }
+        }
+
+        // Tile 2: Throughput (Down / Up)
+        Surface(
+            modifier = Modifier.weight(1.25f),
+            shape = segmentedItemShape(1, 3),
+            color = cs.surfaceContainer,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.Speed, null, Modifier.size(15.dp), tint = cs.primary)
+                    Text("Трафик", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.ArrowDownward, null, Modifier.size(13.dp), tint = cs.primary)
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = formatSpeed(state.downloadBytesPerSec),
+                            style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.ArrowUpward, null, Modifier.size(13.dp), tint = cs.tertiary)
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = formatSpeed(state.uploadBytesPerSec),
+                            style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Tile 3: Ping Latency (clickable to re-measure)
+        Surface(
+            onClick = onPing,
+            enabled = state.pingingServerId == null,
+            modifier = Modifier.weight(0.95f),
+            shape = segmentedItemShape(2, 3),
+            color = pingColors.first,
+            contentColor = pingColors.second,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(15.dp))
+                    Text("Пинг", style = MaterialTheme.typography.labelSmall)
+                }
+                Text(
+                    text = pingDisplay,
+                    style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun formatDuration(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600L
+    val minutes = (totalSeconds % 3600L) / 60L
+    val seconds = totalSeconds % 60L
+    return String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+}
+
+private fun formatSpeed(bytesPerSec: Long): String = when {
+    bytesPerSec >= 1_000_000L -> String.format(Locale.US, "%.1f МБ/с", bytesPerSec / 1_000_000.0)
+    bytesPerSec >= 1_000L -> String.format(Locale.US, "%d КБ/с", bytesPerSec / 1_000L)
+    else -> "${bytesPerSec} Б/с"
 }
 
 @Composable

@@ -19,6 +19,13 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2nox.app.ui.screens.AboutScreen
+import com.v2nox.app.ui.screens.ConfigEditorScreen
+import com.v2nox.app.ui.screens.LogsScreen
+import com.v2nox.app.ui.screens.QrDisplayScreen
+import com.v2nox.app.ui.screens.QrScannerScreen
+import com.v2nox.app.ui.screens.RoutingRulesScreen
+import com.v2nox.app.ui.screens.SplitTunnelingScreen
 
 /** Presentation only: connection and import operations remain owned by the ViewModel. */
 @Composable
@@ -39,7 +46,16 @@ internal fun MainScreen(
         viewModel.permissionRequests.collect { permissionLauncher.launch(it) }
     }
     var destination by rememberSaveable { mutableStateOf(MainDestination.Home) }
-    BackHandler(enabled = destination != MainDestination.Home) { destination = MainDestination.Home }
+    var editingConfigId by rememberSaveable { mutableStateOf<String?>(null) }
+    var displayedQrConfigId by rememberSaveable { mutableStateOf<String?>(null) }
+    var returnDestination by rememberSaveable { mutableStateOf(MainDestination.Servers) }
+    BackHandler(enabled = destination != MainDestination.Home) {
+        destination = when (destination) {
+            MainDestination.Routing, MainDestination.SplitTunneling, MainDestination.Logs, MainDestination.About -> MainDestination.Settings
+            MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> returnDestination
+            else -> MainDestination.Home
+        }
+    }
     // The dock overlays content; scroll containers reserve trailing space for it.
     Box(modifier.fillMaxSize()) {
         WallpaperBackground(
@@ -48,6 +64,8 @@ internal fun MainScreen(
             strength = appearance.effectStrength,
             modifier = Modifier.matchParentSize(),
             isHome = destination == MainDestination.Home,
+            blurDpOverride = appearance.wallpaperBlurDpOverride,
+            dimAlphaOverride = appearance.wallpaperDimOverride,
         )
         Scaffold(
             containerColor = Color.Transparent,
@@ -63,6 +81,11 @@ internal fun MainScreen(
                     onServers = { destination = MainDestination.Servers },
                     onPing = { contextHaptic(view); viewModel.refreshPing() },
                     onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
+                    onToggleRussiaRouting = { enabled ->
+                        tabHaptic(view)
+                        viewModel.setRouteRussiaDirect(enabled)
+                    },
+                    onDismissError = viewModel::dismissError,
                     modifier = screenModifier,
                 )
                 MainDestination.Servers -> ProfilesScreen(
@@ -74,13 +97,49 @@ internal fun MainScreen(
                     onAddSubscription = viewModel::addSubscription,
                     onRefreshSubscription = viewModel::refreshSubscription,
                     onDeleteSubscription = viewModel::deleteSubscription,
+                    onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions,
+                    onPingServer = { contextHaptic(view); viewModel.pingServer(it) },
+                    onPingAll = { contextHaptic(view); viewModel.pingAllServers() },
+                    onDismissError = viewModel::dismissError,
+                    onEditConfig = { editingConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.ConfigEditor },
+                    onShowQr = { displayedQrConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.QrDisplay },
+                    onOpenQrScanner = { returnDestination = MainDestination.Servers; destination = MainDestination.QrScanner },
                     modifier = screenModifier,
                 )
-                MainDestination.Settings -> SettingsScreen(appearance, appearanceRepository, modifier = screenModifier)
+                MainDestination.Settings -> SettingsScreen(
+                    appearance, appearanceRepository,
+                    onRouting = { destination = MainDestination.Routing },
+                    onSplitTunneling = { destination = MainDestination.SplitTunneling },
+                    onLogs = { destination = MainDestination.Logs },
+                    onAbout = { destination = MainDestination.About },
+                    modifier = screenModifier,
+                )
+                MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
+                    ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
+                } ?: ProfilesScreen(state, onSelect = viewModel::selectConfig, onDelete = viewModel::deleteConfig, onRename = viewModel::renameConfig,
+                    onImport = viewModel::importFromClipboard, onAddSubscription = viewModel::addSubscription,
+                    onRefreshSubscription = viewModel::refreshSubscription, onDeleteSubscription = viewModel::deleteSubscription,
+                    onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions, onPingServer = viewModel::pingServer,
+                    onPingAll = viewModel::pingAllServers, onDismissError = viewModel::dismissError, modifier = screenModifier)
+                MainDestination.QrDisplay -> state.savedConfigs.firstOrNull { it.id == displayedQrConfigId }?.let { config ->
+                    QrDisplayScreen(config, onBack = { destination = returnDestination }, modifier = screenModifier)
+                }
+                MainDestination.QrScanner -> QrScannerScreen(
+                    onScanned = { viewModel.importFromClipboard(it); destination = returnDestination },
+                    onBack = { destination = returnDestination }, modifier = screenModifier,
+                )
             }
         }
         FloatingNavigationDock(
-            selected = destination,
+            selected = when (destination) {
+                MainDestination.Home -> MainDestination.Home
+                MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> MainDestination.Servers
+                else -> MainDestination.Settings
+            },
             onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
             modifier = Modifier.align(Alignment.BottomCenter),
         )

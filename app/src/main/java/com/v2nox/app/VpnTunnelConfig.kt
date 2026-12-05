@@ -15,8 +15,11 @@ internal class VpnTunnelConfig private constructor(
         config: ServerConfig,
         context: Context? = null,
         routeRussiaDirect: Boolean = false,
+        customDirectRules: String = "",
+        customProxyRules: String = "",
+        logLevel: String = "warning",
     ): String = rawConfig?.toString() ?: JSONObject().apply {
-        put("log", JSONObject().put("loglevel", "warning"))
+        put("log", JSONObject().put("loglevel", logLevel.ifBlank { "warning" }))
         val account = JSONObject().put("user", socks.username).put("pass", socks.password)
         val settings = JSONObject()
             .put("auth", "password")
@@ -49,9 +52,40 @@ internal class VpnTunnelConfig private constructor(
             .put(rule("proxy").put("ip", JSONArray().put(DNS_IPV4)).put("port", 443))
             .put(rule("direct").put("domain", directDomains))
             .put(rule("direct").put("ip", JSONArray().put("geoip:private"))))
+        applyCustomRules(routing, "direct", customDirectRules)
+        applyCustomRules(routing, "proxy", customProxyRules)
         applyRussiaRouting(context, routing, routeRussiaDirect)
         put("routing", routing)
     }.toString()
+
+    private fun applyCustomRules(routing: JSONObject, outboundTag: String, raw: String) {
+        val entries = raw.lineSequence()
+            .flatMap { it.split(',') }
+            .map(String::trim)
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .toList()
+        if (entries.isEmpty()) return
+        val domains = JSONArray()
+        val ips = JSONArray()
+        entries.forEach { entry ->
+            if (isIpOrCidrOrGeoIp(entry)) ips.put(entry) else domains.put(entry)
+        }
+        val rules = routing.optJSONArray("rules") ?: JSONArray()
+        if (domains.length() > 0) {
+            rules.put(JSONObject().put("type", "field").put("outboundTag", outboundTag).put("domain", domains))
+        }
+        if (ips.length() > 0) {
+            rules.put(JSONObject().put("type", "field").put("outboundTag", outboundTag).put("ip", ips))
+        }
+        routing.put("rules", rules)
+    }
+
+    private fun isIpOrCidrOrGeoIp(value: String): Boolean {
+        if (value.startsWith("geoip:", ignoreCase = true)) return true
+        val host = value.substringBefore('/')
+        val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
+        return ipv4.matches(host) || ':' in host
+    }
 
     fun hevConfig(): String = """
         tunnel:

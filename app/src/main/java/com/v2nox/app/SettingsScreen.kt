@@ -32,6 +32,10 @@ import java.io.IOException
 internal fun SettingsScreen(
     settings: AppearanceSettings,
     repository: AppearanceRepository,
+    onRouting: () -> Unit = {},
+    onSplitTunneling: () -> Unit = {},
+    onLogs: () -> Unit = {},
+    onAbout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -91,6 +95,19 @@ internal fun SettingsScreen(
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             item {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SolaceThemeMode.entries.forEachIndexed { index, mode ->
+                        SegmentedButton(
+                            selected = settings.themeMode == mode,
+                            onClick = { save { repository.setThemeMode(mode) } },
+                            shape = SegmentedButtonDefaults.itemShape(index, SolaceThemeMode.entries.size),
+                            icon = {},
+                            label = { Text(when (mode) { SolaceThemeMode.SYSTEM -> "Система"; SolaceThemeMode.LIGHT -> "Светлая"; SolaceThemeMode.DARK -> "Тёмная"; SolaceThemeMode.OLED_BLACK -> "OLED" }) },
+                        )
+                    }
+                }
+            }
+            item {
                 ExpressiveSwitchRow(
                     title = "Как в системе",
                     subtitle = "Автоматически менять светлую и тёмную тему",
@@ -141,6 +158,24 @@ internal fun SettingsScreen(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
+            if (settings.wallpaperPath != null) {
+                item {
+                    ExpressiveCard(contentPadding = PaddingValues(16.dp)) {
+                        Text("Размытие обоев", style = MaterialTheme.typography.titleSmall)
+                        Slider(
+                            value = settings.wallpaperBlurDpOverride ?: settings.effectStrength.blurDp.toFloat(),
+                            onValueChange = { value -> scope.launch { repository.setWallpaperBlurOverride(value) } },
+                            valueRange = 0f..24f,
+                        )
+                        Text("Затемнение обоев", style = MaterialTheme.typography.titleSmall)
+                        Slider(
+                            value = settings.wallpaperDimOverride ?: 0.42f,
+                            onValueChange = { value -> scope.launch { repository.setWallpaperDimOverride(value) } },
+                            valueRange = 0.10f..0.90f,
+                        )
+                    }
+                }
+            }
             item {
                 Text("ПОДПИСКИ", Modifier.padding(top = 28.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -155,6 +190,32 @@ internal fun SettingsScreen(
                     shape = groupedShape(0, 1),
                 )
             }
+            item { ExpressiveActionButton(text = "Правила маршрутизации", onClick = onRouting, modifier = Modifier.fillMaxWidth()) }
+            item { ExpressiveActionButton(text = "Раздельное туннелирование", onClick = onSplitTunneling, modifier = Modifier.fillMaxWidth()) }
+            item {
+                Text("ПОДКЛЮЧЕНИЕ", Modifier.padding(top = 28.dp, bottom = 12.dp),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            item {
+                ExpressiveSwitchRow(
+                    title = "Проверять задержку автоматически",
+                    subtitle = "Обновлять ping при подключении",
+                    icon = { Icon(Icons.Rounded.NetworkPing, null) },
+                    checked = settings.autoPingOnConnect,
+                    onCheckedChange = { save { repository.setAutoPingOnConnect(it) } },
+                    shape = groupedShape(0, 1),
+                )
+            }
+            item {
+                ExpressiveListPreferenceRow(
+                    title = "Уровень журнала Xray", value = settings.xrayLogLevel,
+                    options = listOf("none", "error", "warning", "info", "debug"),
+                    onSelect = { save { repository.setXrayLogLevel(it) } },
+                    shape = groupedShape(0, 1),
+                )
+            }
+            item { ExpressiveActionButton(text = "Открыть журнал", onClick = onLogs, modifier = Modifier.fillMaxWidth()) }
+            item { ExpressiveActionButton(text = "О приложении", onClick = onAbout, modifier = Modifier.fillMaxWidth()) }
             item {
                 Text("МАРШРУТИЗАЦИЯ", Modifier.padding(top = 28.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -228,6 +289,39 @@ internal fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExpressiveListPreferenceRow(
+    title: String,
+    value: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    shape: androidx.compose.ui.graphics.Shape,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    ExpressiveCard(shape = shape, onClick = { expanded = true }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(value, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    if (expanded) {
+        AlertDialog(
+            onDismissRequest = { expanded = false },
+            title = { Text(title) },
+            text = {
+                Column {
+                    options.forEach { option ->
+                        TextButton(onClick = { onSelect(option); expanded = false }, modifier = Modifier.fillMaxWidth()) {
+                            Text(option, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { expanded = false }) { Text("Закрыть") } },
+        )
     }
 }
 

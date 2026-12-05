@@ -5,11 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import com.v2nox.app.ui.theme.V2NoxTheme
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2nox.app.ui.theme.SolaceExpressiveTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -20,9 +20,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appearanceRepository = remember { AppearanceRepository(applicationContext) }
             val appearance by appearanceRepository.settings.collectAsStateWithLifecycle(initialValue = AppearanceSettings())
-            V2NoxTheme(
-                darkTheme = if (appearance.followSystem) isSystemInDarkTheme() else appearance.darkTheme,
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (appearance.themeMode) {
+                SolaceThemeMode.SYSTEM -> systemDark
+                SolaceThemeMode.LIGHT -> false
+                SolaceThemeMode.DARK, SolaceThemeMode.OLED_BLACK -> true
+            }
+            SolaceExpressiveTheme(
+                darkTheme = darkTheme,
+                oledBlack = appearance.oledBlack,
                 dynamicColor = appearance.dynamicColor,
+                hasWallpaper = appearance.wallpaperPath != null,
             ) {
                 MainScreen(viewModel, appearance, appearanceRepository)
             }

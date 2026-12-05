@@ -7,4 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 object VpnStateHolder {
     internal val mutableState = MutableStateFlow(VpnState.DISCONNECTED)
     val state: StateFlow<VpnState> = mutableState.asStateFlow()
+
+    internal val mutableConnectedSinceMs = MutableStateFlow<Long?>(null)
+    val connectedSinceMs: StateFlow<Long?> = mutableConnectedSinceMs.asStateFlow()
 }

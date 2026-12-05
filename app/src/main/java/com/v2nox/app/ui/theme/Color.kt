@@ -1,11 +1,12 @@
 package com.v2nox.app.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Violet accents with neutral, subtly tinted surfaces. All container levels are
-// explicit so grouped content never relies on an elevation overlay for contrast.
+// Curated static M3 Expressive fallback palette: expressive violet primary,
+// cool slate-violet secondary, and crisp emerald-teal tertiary.
 internal val DarkColorScheme = darkColorScheme(
     primary = Color(0xFFCEBDFF),
     onPrimary = Color(0xFF35265D),
@@ -106,4 +107,22 @@ internal val LightColorScheme = lightColorScheme(
     tertiaryFixedDim = Color(0xFFA5D0C4),
     onTertiaryFixed = Color(0xFF002119),
     onTertiaryFixedVariant = Color(0xFF245045),
+)
+
+/**
+ * Pure OLED Black overrides any dark ColorScheme (static or Dynamic Monet) with true #000000
+ * canvas and stepped dark neutral surfaceContainer* tokens so card boundaries remain crisp
+ * without decorative borders.
+ */
+internal fun ColorScheme.asOledBlackScheme(): ColorScheme = copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceDim = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF0A0A0C),
+    surfaceContainer = Color(0xFF121215),
+    surfaceContainerHigh = Color(0xFF1A1A1E),
+    surfaceContainerHighest = Color(0xFF222228),
+    surfaceBright = Color(0xFF2C2C33),
+    scrim = Color.Black,
 )
