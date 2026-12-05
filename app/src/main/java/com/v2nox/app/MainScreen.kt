@@ -47,6 +47,7 @@ internal fun MainScreen(
             revision = appearance.wallpaperRevision,
             strength = appearance.effectStrength,
             modifier = Modifier.matchParentSize(),
+            isHome = destination == MainDestination.Home,
         )
         Scaffold(
             containerColor = Color.Transparent,

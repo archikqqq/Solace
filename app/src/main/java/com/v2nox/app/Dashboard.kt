@@ -144,7 +144,7 @@ private fun CurrentServerCard(server: ServerConfig?, onServers: () -> Unit) {
     ExpressiveCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onServers,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.84f),
         contentPadding = PaddingValues(20.dp),
     ) {
         Text("Текущий сервер", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
