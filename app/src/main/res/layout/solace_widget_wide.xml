@@ -66,9 +66,10 @@
         android:autoSizeMinTextSize="10sp"
         android:autoSizeMaxTextSize="13sp"
         android:text="@string/widget_turn_on"
-        android:textColor="@color/widget_on_primary_container"
+        android:textColor="@color/widget_on_primary"
         android:textSize="13sp"
         android:textAllCaps="false"
+        android:textStyle="bold"
         android:maxLines="1"
         android:ellipsize="end"
         android:contentDescription="@string/widget_turn_on" />

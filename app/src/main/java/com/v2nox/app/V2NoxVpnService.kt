@@ -96,10 +96,26 @@ class V2NoxVpnService : VpnService() {
     private var geoAssets: File? = null
     private var bridgeStarted = false
     private var bridgeMonitor: Job? = null
+    private var runningConfig: ServerConfig? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
+        val repository = ServerRepository(applicationContext)
+        serviceScope.launch {
+            repository.selection.collect {
+                operationMutex.withLock {
+                    val running = runningConfig ?: return@withLock
+                    val subscriptionId = running.subscriptionId ?: return@withLock
+                    if (destroyed || state.value != VpnState.CONNECTED) return@withLock
+                    val (saved, selectedId) = repository.selection.first()
+                    val replacement = saved.firstOrNull { it.id == running.id }
+                        ?: saved.firstOrNull { it.id == selectedId && it.subscriptionId == subscriptionId }
+                        ?: return@withLock
+                    reloadTunnelIfChanged(running, replacement)
+                }
+            }
+        }
     }
 
     /** Safe to call from UI code; service operations are serialized on the IO dispatcher. */
@@ -112,6 +128,22 @@ class V2NoxVpnService : VpnService() {
                 }
             }
         }
+    }
+
+    internal suspend fun reloadStandaloneIfChanged(selectedId: String): Boolean = operationMutex.withLock {
+        val running = runningConfig ?: return@withLock false
+        if (destroyed || state.value != VpnState.CONNECTED || running.id != selectedId) return@withLock false
+        val latest = ServerRepository(applicationContext).activeServer.first()
+            ?.takeIf { it.id == selectedId && it.subscriptionId == null } ?: return@withLock false
+        reloadTunnelIfChanged(running, latest)
+        check(state.value == VpnState.CONNECTED) { "Не удалось применить конфигурацию" }
+        true
+    }
+
+    private suspend fun reloadTunnelIfChanged(running: ServerConfig, latest: ServerConfig) {
+        if (running.id == latest.id && running.hasSameTunnelConfig(latest)) return
+        val settings = AppearanceRepository(applicationContext).settings.first()
+        startVpnInternal(latest, settings)
     }
 
     private fun startVpnInternal(config: ServerConfig, settings: AppearanceSettings) {
@@ -175,6 +207,7 @@ class V2NoxVpnService : VpnService() {
             bridgeStarted = true
             check(TProxyService.TProxyIsRunning()) { "Мост tun2socks завершился при запуске" }
 
+            runningConfig = config
             ActiveProxyLatency.start(config.id, session.socks)
             VpnStateHolder.mutableConnectedSinceMs.value = System.currentTimeMillis()
             VpnStateHolder.mutableState.value = VpnState.CONNECTED
@@ -231,6 +264,7 @@ class V2NoxVpnService : VpnService() {
     }
 
     private fun releaseTunnel() {
+        runningConfig = null
         ActiveProxyLatency.stop()
         bridgeMonitor?.cancel()
         bridgeMonitor = null

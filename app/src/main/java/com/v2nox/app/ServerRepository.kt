@@ -5,6 +5,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,8 +26,23 @@ class ServerRepository(context: Context) {
         preferences[ACTIVE_SERVER_ID_KEY]
     }
 
+    internal val selection = dataStore.data.map { preferences ->
+        decodeServers(preferences[SERVER_LIST_KEY].orEmpty()) to preferences[ACTIVE_SERVER_ID_KEY]
+    }
+
+    val activeServer: Flow<ServerConfig?> = selection.map { (configs, activeId) ->
+        configs.firstOrNull { it.id == activeId }
+    }
+
     suspend fun measurePing(server: ServerConfig): Long = withContext(Dispatchers.IO) {
-        ActiveProxyLatency.measure(server.id)
+        ActiveProxyLatency.measure(server.id).also { recordPing(server, it) }
+    }
+
+    suspend fun recordPing(server: ServerConfig, latency: Long) {
+        val selected = activeServer.first()
+        if (selected?.id == server.id && selected.hasSameTunnelConfig(server)) {
+            lastPing.value = server to latency
+        }
     }
 
     suspend fun saveServer(config: ServerConfig) {
@@ -49,12 +66,7 @@ class ServerRepository(context: Context) {
         dataStore.edit { preferences ->
             val current = decodeServers(preferences[SERVER_LIST_KEY].orEmpty())
             val previous = current.filter { it.subscriptionId == subscriptionId }
-            val previousByIdentity = previous.groupBy { it.identityKey }
-                .mapValues { (_, servers) -> servers.toMutableList() }
-            val replacements = newServers.map { server ->
-                val oldServer = previousByIdentity[server.identityKey]?.removeFirstOrNull()
-                server.copy(id = oldServer?.id ?: server.id, subscriptionId = subscriptionId)
-            }
+            val replacements = matchSubscriptionServers(previous, newServers, subscriptionId)
             val updated = current.filterNot { it.subscriptionId == subscriptionId } + replacements
             preferences[SERVER_LIST_KEY] = encodeServers(updated)
 
@@ -125,8 +137,34 @@ class ServerRepository(context: Context) {
     private fun JSONObject.optionalString(name: String): String? =
         if (isNull(name) || !has(name)) null else optString(name)
 
-    private companion object {
-        val SERVER_LIST_KEY = stringPreferencesKey("server_list")
-        val ACTIVE_SERVER_ID_KEY = stringPreferencesKey("active_server_id")
+    companion object {
+        internal val lastPing = MutableStateFlow<Pair<ServerConfig, Long>?>(null)
+        private val SERVER_LIST_KEY = stringPreferencesKey("server_list")
+        private val ACTIVE_SERVER_ID_KEY = stringPreferencesKey("active_server_id")
     }
 }
+
+internal fun matchSubscriptionServers(
+    previous: List<ServerConfig>,
+    incoming: List<ServerConfig>,
+    subscriptionId: String,
+): List<ServerConfig> {
+    val oldByIdentity = previous.groupBy { it.refreshIdentity }
+        .mapValues { (_, servers) -> ArrayDeque(servers) }
+    val exactMatches = incoming.map { oldByIdentity[it.refreshIdentity]?.removeFirstOrNull() }
+    val unmatchedPrevious = oldByIdentity.values.flatten().groupBy { it.subscriptionEndpoint }
+    val unmatchedIncoming = incoming.filterIndexed { index, _ -> exactMatches[index] == null }
+        .groupingBy { it.subscriptionEndpoint }.eachCount()
+
+    return incoming.mapIndexed { index, server ->
+        val endpoint = server.subscriptionEndpoint
+        val match = exactMatches[index] ?: unmatchedPrevious[endpoint]?.singleOrNull()
+            ?.takeIf { unmatchedIncoming[endpoint] == 1 }
+        server.copy(id = match?.id ?: server.id, subscriptionId = subscriptionId)
+    }
+}
+
+private data class SubscriptionEndpoint(val name: String, val protocol: String, val address: String, val port: Int)
+
+private val ServerConfig.subscriptionEndpoint: SubscriptionEndpoint
+    get() = SubscriptionEndpoint(name, protocol.lowercase(), address.lowercase(), port)

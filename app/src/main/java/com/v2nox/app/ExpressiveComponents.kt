@@ -192,9 +192,7 @@ fun ExpressiveConnectButton(
 }
 
 // ===========================================================================
-// 3. ExpressiveButtonGroup (Connected Button Group)
-// Внешние углы группы фиксированы, внутренние углы выбранного сегмента
-// морфятся к более круглой форме.
+// 3. ExpressiveButtonGroup
 // ===========================================================================
 @Composable
 fun ExpressiveButtonGroup(
@@ -340,17 +338,11 @@ fun ExpressiveSwitchRow(
         animationSpec = SolaceExpressiveMotion.press,
         label = "switchRowScale"
     )
-    val bg by animateColorAsState(
-        targetValue = if (checked) cs.surfaceContainerHigh else cs.surfaceContainer,
-        animationSpec = SolaceExpressiveMotion.color,
-        label = "switchRowBg"
-    )
-
     Row(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .frostedSurface(shape, bg)
+            .frostedSurface(shape, cs.surfaceContainer)
             .toggleable(
                 value = checked,
                 interactionSource = source,

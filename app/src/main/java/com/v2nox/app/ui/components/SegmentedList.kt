@@ -255,11 +255,6 @@ fun SegmentedSwitchItem(
         animationSpec = SolaceStandardMotion.fastSpatialSpec(),
         label = "segmentedSwitchScale",
     )
-    val bg by animateColorAsState(
-        targetValue = if (checked) cs.surfaceContainerHigh else cs.surfaceContainer,
-        animationSpec = SolaceStandardMotion.defaultEffectsSpec(),
-        label = "segmentedSwitchBg",
-    )
     val fg = cs.onSurface
 
     Row(
@@ -270,7 +265,7 @@ fun SegmentedSwitchItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .frostedSurface(shape, bg)
+            .frostedSurface(shape, cs.surfaceContainer)
             .toggleable(
                 value = checked,
                 interactionSource = interactionSource,

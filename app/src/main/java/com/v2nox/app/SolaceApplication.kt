@@ -1,6 +1,7 @@
 package com.v2nox.app
 
 import android.app.Application
+import android.content.res.Configuration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -13,14 +14,19 @@ class SolaceApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        widgetScope.launch { SubscriptionRepository(this@SolaceApplication).restoreAutoUpdates() }
         val repository = ServerRepository(this)
         widgetScope.launch {
-            combine(VpnStateHolder.state, repository.servers, repository.activeServerId) { state, servers, id ->
-                val server = servers.firstOrNull { it.id == id }
-                Triple(state, server?.name, server?.protocol)
-            }.distinctUntilChanged().collect { (state, name, protocol) ->
-                SolaceWidgetProvider.updateAll(this@SolaceApplication, state, name, protocol)
+            combine(VpnStateHolder.state, repository.activeServer, ServerRepository.lastPing) { state, server, ping ->
+                Triple(state, server, ping?.takeIf { it.first.id == server?.id }?.second)
+            }.distinctUntilChanged().collect {
+                SolaceWidgetProvider.requestRefresh(this@SolaceApplication)
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        SolaceWidgetProvider.requestRefresh(this)
     }
 }

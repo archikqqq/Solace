@@ -1,5 +1,6 @@
 package com.v2nox.app.ui.screens
 
+import com.v2nox.app.ui.components.scrollBlurSource
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,7 @@ internal fun RoutingRulesScreen(
                     .fillMaxSize()
                     .navigationBarsPadding()
                     .imePadding()
+                    .scrollBlurSource()
                     .verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = FloatingDockContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,

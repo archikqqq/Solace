@@ -12,4 +12,5 @@
     <string name="widget_permission_required">Разрешите VPN в Solace перед включением из виджета</string>
     <string name="widget_turn_on">Включить VPN</string>
     <string name="widget_turn_off">Выключить VPN</string>
+    <string name="widget_protocol_ping">%1$s · %2$d мс</string>
 </resources>

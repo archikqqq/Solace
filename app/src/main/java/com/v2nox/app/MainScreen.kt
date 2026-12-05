@@ -10,10 +10,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import com.v2nox.app.ui.components.FrostedBackdrop
-import com.v2nox.app.ui.components.LocalFrostedBackdrop
-import com.v2nox.app.ui.components.captureFrostedBackdrop
+import com.v2nox.app.ui.components.LocalSolaceHaze
+import com.v2nox.app.ui.components.LocalGlassWallpaper
+import com.v2nox.app.ui.components.rememberSolaceBlurEnabled
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -61,15 +62,22 @@ internal fun MainScreen(
         }
     }
     // The dock overlays content; scroll containers reserve trailing space for it.
-    val wallpaperLayer = rememberGraphicsLayer()
-    val backdrop = remember(wallpaperLayer) { FrostedBackdrop(wallpaperLayer) }
-    CompositionLocalProvider(LocalFrostedBackdrop provides backdrop.takeIf { appearance.frostedGlass }) {
+    val glassEnabled = rememberSolaceBlurEnabled(appearance.frostedGlass)
+    val haze = if (glassEnabled) rememberHazeState() else null
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) {
+        viewModel.refreshMessages.collect { snackbar.showSnackbar(it) }
+    }
+    CompositionLocalProvider(
+        LocalSolaceHaze provides haze,
+        LocalGlassWallpaper provides (glassEnabled && appearance.wallpaperPath != null),
+    ) {
         Box(modifier.fillMaxSize()) {
             WallpaperBackground(
                 path = appearance.wallpaperPath,
                 revision = appearance.wallpaperRevision,
                 strength = appearance.effectStrength,
-                modifier = Modifier.matchParentSize().captureFrostedBackdrop(backdrop.takeIf { appearance.frostedGlass }),
+                modifier = Modifier.matchParentSize().then(if (haze == null) Modifier else Modifier.hazeSource(haze, zIndex = 0f)),
                 isHome = destination == MainDestination.Home,
                 blurDpOverride = appearance.wallpaperBlurDpOverride,
                 dimAlphaOverride = appearance.wallpaperDimOverride,
@@ -87,6 +95,7 @@ internal fun MainScreen(
                         onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
                         onServers = { destination = MainDestination.Servers },
                         onPing = { contextHaptic(view); viewModel.refreshPing() },
+                        onRefreshActive = { contextHaptic(view); viewModel.refreshActiveConfig() },
                         onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                         onToggleRussiaRouting = { enabled ->
                             tabHaptic(view)
@@ -114,7 +123,7 @@ internal fun MainScreen(
                         modifier = screenModifier,
                     )
                     MainDestination.Settings -> SettingsScreen(
-                        appearance, appearanceRepository,
+                        appearance, appearanceRepository, viewModel.subscriptionRepository,
                         onRouting = { destination = MainDestination.Routing },
                         onSplitTunneling = { destination = MainDestination.SplitTunneling },
                         onLogs = { destination = MainDestination.Logs },
@@ -123,7 +132,7 @@ internal fun MainScreen(
                     )
                     MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
                     MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                    MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier.padding(bottom = FloatingDockContentPadding))
+                    MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
                     MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
                     MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
                         ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
@@ -141,6 +150,11 @@ internal fun MainScreen(
                     )
                 }
             }
+            SnackbarHost(
+                hostState = snackbar,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(bottom = FloatingDockContentPadding),
+            )
             FloatingNavigationDock(
                 selected = when (destination) {
                     MainDestination.Home -> MainDestination.Home

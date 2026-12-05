@@ -1,4 +1,6 @@
 package com.v2nox.app
+import com.v2nox.app.ui.components.scrollBlurSource
+import com.v2nox.app.ui.components.GlassAlertDialog
 import com.v2nox.app.ui.components.frostedSurface
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.material.icons.automirrored.rounded.Sort
@@ -48,7 +50,8 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.AlertDialog
+import com.v2nox.app.ui.components.glassOverlay
+import com.v2nox.app.ui.components.LocalSolaceHaze
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -292,7 +295,8 @@ internal fun ProfilesScreen(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .navigationBarsPadding(),
+                                .navigationBarsPadding()
+                                .scrollBlurSource(),
                             contentPadding = PaddingValues(
                                 start = 16.dp,
                                 end = 16.dp,
@@ -541,7 +545,7 @@ internal fun ProfilesScreen(
     }
 
     state.subscriptions.firstOrNull { it.id == deleteSubscriptionId }?.let { subscription ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deleteSubscriptionId = null },
             shape = RoundedCornerShape(28.dp),
             icon = { Icon(Icons.Rounded.DeleteOutline, null) },
@@ -558,7 +562,7 @@ internal fun ProfilesScreen(
     }
 
     state.savedConfigs.firstOrNull { it.id == deleteId }?.let { config ->
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { deleteId = null },
             shape = RoundedCornerShape(28.dp),
             icon = { Icon(Icons.Rounded.DeleteOutline, null) },
@@ -714,6 +718,10 @@ private fun ImportProfileSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = if (LocalSolaceHaze.current == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.glassOverlay(
+            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
     ) {
         Column(
             Modifier
@@ -793,6 +801,10 @@ private fun RenameProfileSheet(config: ServerConfig, onDismiss: () -> Unit, onSa
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = if (LocalSolaceHaze.current == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.glassOverlay(
+            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), MaterialTheme.colorScheme.surfaceContainerHigh,
+        ),
     ) {
         Column(
             Modifier

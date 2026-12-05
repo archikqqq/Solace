@@ -1,5 +1,6 @@
 package com.v2nox.app.ui.screens
 
+import com.v2nox.app.ui.components.scrollBlurSource
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -160,7 +161,7 @@ internal fun SplitTunnelingScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+            modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding().scrollBlurSource(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = FloatingDockContentPadding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {

@@ -48,3 +48,11 @@ data class ServerConfig(
             } ?: endpointKey
         }
 }
+
+// A share-link label can change independently of its connection parameters.
+internal val ServerConfig.refreshIdentity: String
+    get() = if (rawUrl != null) identityKey.substringBefore('#') else identityKey
+
+internal fun ServerConfig.hasSameTunnelConfig(other: ServerConfig): Boolean =
+    copy(id = other.id, name = other.name, rawUrl = rawUrl?.substringBefore('#')) ==
+        other.copy(rawUrl = other.rawUrl?.substringBefore('#'))

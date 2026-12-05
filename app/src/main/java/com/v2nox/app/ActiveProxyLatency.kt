@@ -94,6 +94,8 @@ internal object ActiveProxyLatency {
 
     @Volatile private var active: Session? = null
 
+    fun isActive(serverId: String): Boolean = active?.serverId == serverId
+
     fun start(serverId: String, socks: LocalSocks) { active = Session(serverId, socks) }
     fun stop() { active = null }
 

@@ -4,7 +4,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.v2nox.app.ui.components.SegmentedListDefaults
-import com.v2nox.app.ui.components.frostedSurfaceAlpha
+import com.v2nox.app.ui.components.glassWallpaperCardAlpha
 import com.v2nox.app.ui.components.horizontalSegmentedItemShape
 import com.v2nox.app.ui.components.segmentedItemShape
 import org.junit.Assert.assertEquals
@@ -39,8 +39,7 @@ class SegmentedGeometryTest {
 
     @Test fun glassIsOptInAndFallbackPreservesContrast() {
         assertFalse(AppearanceSettings().frostedGlass)
-        assertEquals(0.62f, frostedSurfaceAlpha(false, true), 0f)
-        assertEquals(0.72f, frostedSurfaceAlpha(true, true), 0f)
-        assertEquals(0.94f, frostedSurfaceAlpha(true, false), 0f)
+        assertEquals(0.84f, glassWallpaperCardAlpha(false), 0f)
+        assertEquals(0.80f, glassWallpaperCardAlpha(true), 0f)
     }
 }

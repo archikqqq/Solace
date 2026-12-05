@@ -6,10 +6,10 @@
 3. **Verified APIs Only**: Every `@ExperimentalMaterial3ExpressiveApi` symbol (`MaterialExpressiveTheme`, `MotionScheme`, `MaterialShapes`, `ContainedLoadingIndicator`, `LoadingIndicator`, `LinearWavyProgressIndicator`, `CircularWavyProgressIndicator`, `HorizontalFloatingToolbar`, `ShortNavigationBar`, `LargeFlexibleTopAppBar`, `MediumFlexibleTopAppBar`, `SearchBar`, `FloatingActionButtonMenu`, `ToggleFloatingActionButton`, `ButtonGroup`, `SplitButtonLayout`, `Slider`, etc.) must be verified against the compiled `material3` and `graphics-shapes` artifacts in the Gradle classpath.
 
 ## Strict Visual Rules & Anti-Patterns
-- **Containment over borders**: Use tonal surface hierarchy (`surfaceContainerLowest` through `surfaceContainerHighest`) and segmented rounded list groups (`20.dp` outer corners, `4.dp` inner corners, `2.dp` gaps).
+- **Containment over borders**: Use tonal surface hierarchy (`surfaceContainerLowest` through `surfaceContainerHighest`) and segmented rounded list groups (`20.dp` outer corners, `4.dp` inner corners, `4.dp` gaps).
 - **NO decorative borders**: NEVER use decorative `1.dp` borders around cards (`BorderStroke(1.dp, ...)` or `.border(...)` on cards).
 - **NO nested cards**: NEVER nest cards inside cards; use tonal sections or segmented items.
-- **NO translucent glassmorphism**: Do not use frosted/translucent glass cards (`alpha < 1f` blur-glass fake iOS styling) over UI. When Custom Blurred Wallpaper Mode is enabled, apply an adaptive scrim/tint layer behind high-contrast, **opaque** tonal `surfaceContainer*` cards so legibility and M3E containment remain intact.
+- **Optional frosted glass**: Use one Haze source for the wallpaper and one for the scrolling body. Only floating bars, top overlays, sheets and dialogs use live blur. With both glass and custom wallpaper active, tonal cards may use translucent `surfaceContainerLow` fills. Use opaque fills when blur is unavailable and on screens without custom wallpaper.
 - **Theme Modes**:
   1. **System / Dynamic Monet** (`dynamicDarkColorScheme` / `dynamicLightColorScheme` on Android 12+)
   2. **Curated Static M3E Fallback Palette** (Light & Dark)

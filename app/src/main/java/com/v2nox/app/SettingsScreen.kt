@@ -1,5 +1,7 @@
 package com.v2nox.app
 
+import com.v2nox.app.ui.components.scrollBlurSource
+import com.v2nox.app.ui.components.GlassAlertDialog
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.graphics.drawable.Icon
@@ -18,6 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.zIndex
+import com.v2nox.app.ui.components.LocalSolaceHaze
+import com.v2nox.app.ui.components.glassOverlay
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -27,12 +33,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import java.io.IOException
 import com.v2nox.app.ui.components.SegmentedListItem
+import com.v2nox.app.ui.components.SegmentedColumn
+import com.v2nox.app.ui.components.SegmentedSwitchItem
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SettingsScreen(
     settings: AppearanceSettings,
     repository: AppearanceRepository,
+    subscriptions: SubscriptionRepository,
     onRouting: () -> Unit = {},
     onSplitTunneling: () -> Unit = {},
     onLogs: () -> Unit = {},
@@ -41,6 +50,7 @@ internal fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val happEnabled by remember(context) { HappSpoof.enabled(context) }.collectAsStateWithLifecycle(initialValue = true)
+    val autoUpdate by subscriptions.autoUpdateSettings.collectAsStateWithLifecycle(SubscriptionAutoUpdateSettings())
     val scope = rememberCoroutineScope()
     val systemDarkTheme = isSystemInDarkTheme()
     var saveError by remember { mutableStateOf(false) }
@@ -74,8 +84,13 @@ internal fun SettingsScreen(
             repository.setWallpaper(uri)
         }
     }
-    Column(modifier) {
+    Box(modifier) {
+        val glass = LocalSolaceHaze.current != null
         TopAppBar(
+            modifier = Modifier.zIndex(1f).then(
+                if (glass) Modifier.glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh)
+                else Modifier,
+            ),
             title = {
                 Text(
                     "Настройки",
@@ -87,8 +102,10 @@ internal fun SettingsScreen(
             colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
         )
         LazyColumn(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
+            modifier = Modifier.fillMaxSize().navigationBarsPadding()
+                .then(if (glass) Modifier else Modifier.padding(top = 64.dp))
+                .scrollBlurSource(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (glass) 80.dp else 16.dp, bottom = FloatingDockContentPadding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
@@ -138,10 +155,11 @@ internal fun SettingsScreen(
             item {
                 ExpressiveSwitchRow(
                     title = "Эффект матового стекла (Frosted Glass)",
-                    subtitle = if (Build.VERSION.SDK_INT >= 31) "Полупрозрачные поверхности с размытием фона и обоев"
-                        else "Полупрозрачные поверхности; размытие доступно с Android 12",
+                    subtitle = if (Build.VERSION.SDK_INT >= 31) "Размытие под панелями навигации и диалогами"
+                        else "Доступно с Android 12",
                     icon = { Icon(Icons.Rounded.BlurOn, null) },
                     checked = settings.frostedGlass,
+                    enabled = Build.VERSION.SDK_INT >= 31,
                     onCheckedChange = { save { repository.setFrostedGlass(it) } },
                     shape = groupedShape(3, 4),
                 )
@@ -188,21 +206,48 @@ internal fun SettingsScreen(
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             item {
+                val intervals = SubscriptionAutoUpdateSettings.intervals
+                val count = if (autoUpdate.enabled) 3 else 1
+                SegmentedColumn {
+                    SegmentedSwitchItem(
+                        headline = "Автообновление подписок",
+                        supportingText = "Проверять новые конфигурации в фоне",
+                        checked = autoUpdate.enabled,
+                        onCheckedChange = { save { subscriptions.setAutoUpdate(enabled = it) } },
+                        index = 0,
+                        count = count,
+                        leadingContent = { Icon(Icons.Rounded.Sync, null) },
+                    )
+                    if (autoUpdate.enabled) {
+                        ExpressiveCard(shape = groupedShape(1, count)) {
+                            Text("Интервал обновления", style = MaterialTheme.typography.titleSmall)
+                            ExpressiveButtonGroup(
+                                options = intervals.map { "$it ч" },
+                                selectedIndex = intervals.indexOf(autoUpdate.intervalHours),
+                                onSelect = { index -> save { subscriptions.setAutoUpdate(hours = intervals[index]) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        SegmentedSwitchItem(
+                            headline = "Только по Wi-Fi",
+                            checked = autoUpdate.wifiOnly,
+                            onCheckedChange = { save { subscriptions.setAutoUpdate(wifiOnly = it) } },
+                            index = 2,
+                            count = count,
+                        )
+                    }
+                }
+            }
+            item {
                 ExpressiveSwitchRow(
                     title = "Представляться как Happ",
                     subtitle = "Использовать заголовки Happ при загрузке подписок",
                     icon = { Icon(Icons.Rounded.Sync, null) },
                     checked = happEnabled,
                     onCheckedChange = { save { HappSpoof.setEnabled(context, it) } },
-                    shape = groupedShape(0, 3),
+                    shape = groupedShape(0, 1),
                 )
             }
-            item { SegmentedListItem(headline = "Правила маршрутизации", index = 1, count = 3,
-                leadingContent = { Icon(Icons.Rounded.Route, null) },
-                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onRouting) }
-            item { SegmentedListItem(headline = "Раздельное туннелирование", index = 2, count = 3,
-                leadingContent = { Icon(Icons.Rounded.Apps, null) },
-                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onSplitTunneling) }
             item {
                 Text("ПОДКЛЮЧЕНИЕ", Modifier.padding(top = 28.dp, bottom = 12.dp),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -242,9 +287,15 @@ internal fun SettingsScreen(
                     icon = { Icon(Icons.Rounded.Language, null) },
                     checked = settings.routeRussiaDirect,
                     onCheckedChange = { save { repository.setRouteRussiaDirect(it) } },
-                    shape = groupedShape(0, 1),
+                    shape = groupedShape(0, 3),
                 )
             }
+            item { SegmentedListItem(headline = "Правила маршрутизации", index = 1, count = 3,
+                leadingContent = { Icon(Icons.Rounded.Route, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onRouting) }
+            item { SegmentedListItem(headline = "Раздельное туннелирование", index = 2, count = 3,
+                leadingContent = { Icon(Icons.Rounded.Apps, null) },
+                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onSplitTunneling) }
             if (saveError) item {
                 Text("Не удалось сохранить настройки. Попробуйте ещё раз.", Modifier.padding(12.dp),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
@@ -323,7 +374,7 @@ private fun ExpressiveListPreferenceRow(
         }
     }
     if (expanded) {
-        AlertDialog(
+        GlassAlertDialog(
             onDismissRequest = { expanded = false },
             title = { Text(title) },
             text = {

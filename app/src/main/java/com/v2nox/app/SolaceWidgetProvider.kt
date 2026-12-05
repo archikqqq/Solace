@@ -12,11 +12,16 @@ import android.util.SizeF
 import android.widget.RemoteViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class SolaceWidgetProvider : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_REFRESH) refresh(context) else super.onReceive(context, intent)
+    }
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
@@ -26,11 +31,13 @@ class SolaceWidgetProvider : AppWidgetProvider() {
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val repository = ServerRepository(context)
-                val server = combine(repository.servers, repository.activeServerId) { servers, id ->
-                    servers.firstOrNull { it.id == id }
-                }.first()
-                updateAll(context, VpnStateHolder.state.value, server?.name, server?.protocol)
+                updates.withLock {
+                    val server = ServerRepository(context).activeServer.first()
+                    val ping = ServerRepository.lastPing.value?.takeIf { (measured, _) ->
+                        server != null && measured.id == server.id && measured.hasSameTunnelConfig(server)
+                    }?.second
+                    updateAll(context, VpnStateHolder.state.value, server?.name, server?.protocol, ping)
+                }
             } finally {
                 pending.finish()
             }
@@ -38,23 +45,33 @@ class SolaceWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
-        fun updateAll(context: Context, state: VpnState, serverName: String?, protocol: String? = null) {
+        private const val ACTION_REFRESH = "com.v2nox.app.action.REFRESH_WIDGET"
+        private val updates = Mutex()
+
+        internal fun requestRefresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context)
+            val component = ComponentName(context, SolaceWidgetProvider::class.java)
+            if (manager.getAppWidgetIds(component).isNotEmpty()) {
+                context.sendBroadcast(Intent(ACTION_REFRESH).setComponent(component))
+            }
+        }
+
+        private fun updateAll(context: Context, state: VpnState, serverName: String?, protocol: String?, ping: Long?) {
             val manager = AppWidgetManager.getInstance(context)
             manager.getAppWidgetIds(ComponentName(context, SolaceWidgetProvider::class.java)).forEach { id ->
-                val square = views(context, R.layout.solace_widget, state, serverName, protocol)
-                val wide = views(context, R.layout.solace_widget_wide, state, serverName, protocol)
+                val square = views(context, R.layout.solace_widget, state, serverName, protocol, ping)
+                val wide = views(context, R.layout.solace_widget_wide, state, serverName, protocol, ping)
                 val views = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     RemoteViews(mapOf(SizeF(160f, 180f) to square, SizeF(280f, 110f) to wide))
                 } else {
                     val options = manager.getAppWidgetOptions(id)
-                    if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) < 180 &&
-                        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 280) wide else square
+                    if (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 280) wide else square
                 }
                 manager.updateAppWidget(id, views)
             }
         }
 
-        private fun views(context: Context, layout: Int, state: VpnState, serverName: String?, protocol: String?): RemoteViews {
+        private fun views(context: Context, layout: Int, state: VpnState, serverName: String?, protocol: String?, ping: Long?): RemoteViews {
             val connected = state == VpnState.CONNECTED
             val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
             val status = when (state) {
@@ -76,8 +93,12 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 })
                 setTextViewText(R.id.widget_status, context.getString(status))
                 setTextViewText(R.id.widget_server, serverName ?: context.getString(R.string.widget_no_server))
-                setTextViewText(R.id.widget_protocol, protocol?.uppercase(java.util.Locale.ROOT)
-                    ?: context.getString(R.string.widget_choose_server))
+                val protocolLabel = protocol?.uppercase(java.util.Locale.ROOT)
+                setTextViewText(R.id.widget_protocol, when {
+                    protocolLabel == null -> context.getString(R.string.widget_choose_server)
+                    ping != null && ping >= 0 -> context.getString(R.string.widget_protocol_ping, protocolLabel, ping)
+                    else -> protocolLabel
+                })
                 setTextColor(R.id.widget_title, foreground)
                 setTextColor(R.id.widget_protocol, foreground)
                 setInt(R.id.widget_status, "setBackgroundResource", R.drawable.widget_status_pill)
@@ -91,7 +112,7 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 setTextViewText(R.id.widget_power, context.getString(
                     if (connected || state == VpnState.CONNECTING) R.string.widget_turn_off else R.string.widget_turn_on,
                 ))
-                setTextColor(R.id.widget_power, context.getColor(if (connected) R.color.widget_on_primary else R.color.widget_on_primary_container))
+                setTextColor(R.id.widget_power, context.getColor(if (connected) R.color.widget_on_primary_container else R.color.widget_on_primary))
                 setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(
                     context, 4101, Intent(context, MainActivity::class.java),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

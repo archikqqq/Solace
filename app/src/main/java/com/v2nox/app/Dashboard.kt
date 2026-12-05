@@ -1,5 +1,12 @@
 package com.v2nox.app
 
+import com.v2nox.app.ui.components.scrollBlurSource
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -106,6 +113,7 @@ internal fun Dashboard(
     onToggle: () -> Unit,
     onServers: () -> Unit,
     onPing: () -> Unit,
+    onRefreshActive: () -> Unit,
     onQuickSelect: (ServerConfig) -> Unit,
     onToggleRussiaRouting: (Boolean) -> Unit = {},
     onOpenLogs: () -> Unit = {},
@@ -119,6 +127,7 @@ internal fun Dashboard(
     Column(
         modifier
             .navigationBarsPadding()
+            .scrollBlurSource()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -235,20 +244,38 @@ internal fun Dashboard(
                         Icon(Icons.Rounded.Dns, contentDescription = null)
                     },
                     trailingContent = {
-                        if (activeServer != null && connected) {
+                        if (activeServer != null) {
                             FilledTonalIconButton(
-                                onClick = onPing,
-                                enabled = state.pingingServerId == null,
+                                onClick = onRefreshActive,
+                                enabled = !state.isRefreshingActive && !state.isRefreshingAll &&
+                                    state.refreshingSubscriptionId == null && state.pingingServerId == null,
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = scheme.primaryContainer,
                                     contentColor = scheme.onPrimaryContainer,
                                 ),
                             ) {
-                                if (pinging) {
-                                    CircularWavyProgressIndicator(Modifier.size(20.dp))
-                                } else {
-                                    Icon(Icons.Rounded.NetworkCheck, contentDescription = "Проверить пинг")
-                                }
+                                val scale by animateFloatAsState(
+                                    if (state.isRefreshingActive) 0.84f else 1f,
+                                    animationSpec = SolaceMotion.fastSpatialSpec(),
+                                    label = "refreshScale",
+                                )
+                                val rotation = if (state.isRefreshingActive) {
+                                    rememberInfiniteTransition(label = "refresh").animateFloat(
+                                        initialValue = 0f,
+                                        targetValue = 360f,
+                                        animationSpec = infiniteRepeatable(tween(850, easing = LinearEasing)),
+                                        label = "refreshRotation",
+                                    )
+                                } else null
+                                Icon(
+                                    Icons.Rounded.Refresh,
+                                    contentDescription = if (state.isRefreshingActive) "Обновление…" else "Обновить активный сервер",
+                                    modifier = Modifier.graphicsLayer {
+                                        rotationZ = rotation?.value ?: 0f
+                                        scaleX = scale
+                                        scaleY = scale
+                                    },
+                                )
                             }
                         }
                         Icon(
@@ -575,9 +602,9 @@ private fun TelemetryRow(
                             text = formatSpeed(state.downloadBytesPerSec),
                             autoSize = TextAutoSize.StepBased(9.sp, 12.sp),
                             style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                             maxLines = 1,
-                             softWrap = false,
-                             overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -587,9 +614,9 @@ private fun TelemetryRow(
                             text = formatSpeed(state.uploadBytesPerSec),
                             autoSize = TextAutoSize.StepBased(9.sp, 12.sp),
                             style = MaterialTheme.typography.labelMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                             maxLines = 1,
-                             softWrap = false,
-                             overflow = TextOverflow.Ellipsis,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -620,9 +647,9 @@ private fun TelemetryRow(
                     text = pingDisplay,
                     autoSize = TextAutoSize.StepBased(10.sp, 16.sp),
                     style = MaterialTheme.typography.titleMediumEmphasized.copy(fontFeatureSettings = "tnum"),
-                     maxLines = 1,
-                     softWrap = false,
-                     overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -665,9 +692,9 @@ private fun QuickServerRow(state: MainUiState, onSelect: (ServerConfig) -> Unit,
     val active = state.activeConfig?.identityKey
     Row(
         modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        state.savedConfigs.forEach { config ->
+        state.savedConfigs.forEachIndexed { index, config ->
             FilterChip(
                 selected = config.identityKey == active,
                 onClick = { onSelect(config) },
@@ -675,7 +702,11 @@ private fun QuickServerRow(state: MainUiState, onSelect: (ServerConfig) -> Unit,
                 leadingIcon = if (config.identityKey == active) {
                     { Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp)) }
                 } else null,
-                shape = CircleShape,
+                shape = horizontalSegmentedItemShape(index, state.savedConfigs.size),
+                border = null,
+                colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
             )
         }
     }

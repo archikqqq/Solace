@@ -3,6 +3,8 @@ package com.v2nox.app
 
 import android.content.Context
 import android.util.Log
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.work.Constraints
@@ -10,7 +12,6 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -35,6 +36,32 @@ class SubscriptionRepository(context: Context) {
         decodeSubscriptions(it[SUBSCRIPTION_LIST_KEY].orEmpty())
     }
 
+    val autoUpdateSettings = dataStore.data.map { preferences ->
+        SubscriptionAutoUpdateSettings(
+            enabled = preferences[AUTO_UPDATE_ENABLED] ?: false,
+            intervalHours = preferences[AUTO_UPDATE_HOURS]?.takeIf { it in SubscriptionAutoUpdateSettings.intervals } ?: 6,
+            wifiOnly = preferences[AUTO_UPDATE_WIFI] ?: false,
+        )
+    }
+
+    suspend fun setAutoUpdate(enabled: Boolean? = null, hours: Int? = null, wifiOnly: Boolean? = null) {
+        require(hours == null || hours in SubscriptionAutoUpdateSettings.intervals)
+        scheduleLock.withLock {
+            dataStore.edit {
+                enabled?.let { value -> it[AUTO_UPDATE_ENABLED] = value }
+                hours?.let { value -> it[AUTO_UPDATE_HOURS] = value }
+                wifiOnly?.let { value -> it[AUTO_UPDATE_WIFI] = value }
+            }
+            scheduleAutoUpdates()
+        }
+    }
+
+    suspend fun restoreAutoUpdates() = scheduleLock.withLock {
+        val manager = WorkManager.getInstance(appContext)
+        subscriptions.first().forEach { manager.cancelUniqueWork(WORK_PREFIX + it.id) }
+        scheduleAutoUpdates()
+    }
+
     suspend fun subscriptionById(id: String): SubscriptionConfig? =
         subscriptions.first().firstOrNull { it.id == id }
 
@@ -54,7 +81,6 @@ class SubscriptionRepository(context: Context) {
                 lockFor(subscription.id).withLock {
                     servers.replaceSubscriptionServers(subscription.id, parsed)
                     save(subscription)
-                    scheduleAutoUpdate(subscription)
                 }
                 subscription
             }
@@ -73,9 +99,6 @@ class SubscriptionRepository(context: Context) {
                     )
                     servers.replaceSubscriptionServers(id, parsed)
                     save(updated)
-                    if (current.updateIntervalHours != updated.updateIntervalHours) {
-                        scheduleAutoUpdate(updated)
-                    }
                     updated
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
@@ -133,18 +156,19 @@ class SubscriptionRepository(context: Context) {
         return analysis.servers
     }
 
-    private fun scheduleAutoUpdate(subscription: SubscriptionConfig) {
+    private suspend fun scheduleAutoUpdates() {
         val manager = WorkManager.getInstance(appContext)
-        if (!subscription.autoUpdate) {
-            manager.cancelUniqueWork(WORK_PREFIX + subscription.id)
+        val settings = autoUpdateSettings.first()
+        if (!settings.enabled) {
+            manager.cancelUniqueWork(AUTO_UPDATE_WORK)
             return
         }
-        val hours = (subscription.updateIntervalHours ?: 24).coerceIn(1, 336).toLong()
-        val request = PeriodicWorkRequestBuilder<SubscriptionUpdateWorker>(hours, TimeUnit.HOURS)
-            .setInputData(workDataOf(SubscriptionUpdateWorker.KEY_SUBSCRIPTION_ID to subscription.id))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        val network = if (settings.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+        val request = PeriodicWorkRequestBuilder<SubscriptionUpdateWorker>(settings.intervalHours.toLong(), TimeUnit.HOURS)
+            .setInitialDelay(settings.intervalHours.toLong(), TimeUnit.HOURS)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
             .build()
-        manager.enqueueUniquePeriodicWork(WORK_PREFIX + subscription.id, ExistingPeriodicWorkPolicy.UPDATE, request)
+        manager.enqueueUniquePeriodicWork(AUTO_UPDATE_WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     private fun SubscriptionConfig.withMetadata(metadata: SubscriptionMetadata, attemptAt: Long) = copy(
@@ -217,6 +241,11 @@ class SubscriptionRepository(context: Context) {
 
     private companion object {
         val SUBSCRIPTION_LIST_KEY = stringPreferencesKey("subscription_list")
+        val AUTO_UPDATE_ENABLED = booleanPreferencesKey("auto_update_enabled")
+        val AUTO_UPDATE_HOURS = intPreferencesKey("auto_update_hours")
+        val AUTO_UPDATE_WIFI = booleanPreferencesKey("auto_update_wifi")
+        val scheduleLock = Mutex()
+        const val AUTO_UPDATE_WORK = "subscription-auto-update"
         const val WORK_PREFIX = "subscription-update-"
         // Shared by UI and worker repository instances; retained to avoid lock replacement races.
         val locks = ConcurrentHashMap<String, Mutex>()

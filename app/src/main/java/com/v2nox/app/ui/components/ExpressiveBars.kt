@@ -31,6 +31,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -104,7 +106,7 @@ internal fun SolaceFloatingNavigationDock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HorizontalFloatingToolbar(
-                modifier = Modifier.frostedSurface(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
+                modifier = Modifier.glassOverlay(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
                 expanded = true,
                 contentPadding = PaddingValues(8.dp),
                 shape = CircleShape,
@@ -287,9 +289,13 @@ fun SolaceMediumFlexibleTopAppBar(
         },
         actions = actions,
         windowInsets = WindowInsets(0, 0, 0, 0),
-        colors = colors,
+        colors = if (LocalSolaceHaze.current != null) TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        ) else colors,
         scrollBehavior = scrollBehavior,
-        modifier = modifier,
+        modifier = if (LocalSolaceHaze.current != null) modifier.zIndex(1f)
+            .glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh) else modifier,
     )
 }
 
@@ -323,9 +329,13 @@ fun SolaceLargeFlexibleTopAppBar(
         },
         actions = actions,
         windowInsets = WindowInsets(0, 0, 0, 0),
-        colors = colors,
+        colors = if (LocalSolaceHaze.current != null) TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent,
+        ) else colors,
         scrollBehavior = scrollBehavior,
-        modifier = modifier,
+        modifier = if (LocalSolaceHaze.current != null) modifier.zIndex(1f)
+            .glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh) else modifier,
     )
 }
 

@@ -15,3 +15,13 @@ data class SubscriptionConfig(
     val expireEpochSeconds: Long = 0L,
     val lastError: String? = null,
 )
+
+data class SubscriptionAutoUpdateSettings(
+    val enabled: Boolean = false,
+    val intervalHours: Int = 6,
+    val wifiOnly: Boolean = false,
+) {
+    companion object {
+        val intervals = listOf(1, 6, 12, 24)
+    }
+}

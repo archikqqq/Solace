@@ -1,5 +1,9 @@
 package com.v2nox.app.ui.screens
 
+import com.v2nox.app.ui.components.scrollBlurSource
+import com.v2nox.app.ui.components.glassOverlay
+import com.v2nox.app.FloatingDockContentPadding
+import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -159,15 +163,17 @@ internal fun LogsScreen(
                         modifier = Modifier
                             .widthIn(max = 520.dp)
                             .fillMaxSize()
-                            .align(Alignment.TopCenter)
-                            .padding(bottom = 104.dp),
+                            .align(Alignment.TopCenter),
                     ) {
                         val ext = LocalSolaceExtendedColors.current
                         SelectionContainer {
                             LazyColumn(
                                 state = listState,
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(14.dp),
+                                modifier = Modifier.fillMaxSize().navigationBarsPadding().scrollBlurSource(),
+                                contentPadding = PaddingValues(
+                                    start = 14.dp, end = 14.dp, top = 14.dp,
+                                    bottom = FloatingDockContentPadding + 86.dp,
+                                ),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 items(filtered) { entry ->
@@ -196,12 +202,13 @@ internal fun LogsScreen(
             expanded = true,
             shape = CircleShape,
             colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                toolbarContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                toolbarContainerColor = Color.Transparent,
             ),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 16.dp),
+                .padding(bottom = FloatingDockContentPadding)
+                .glassOverlay(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -247,7 +254,7 @@ internal fun LogsScreen(
 
         SnackbarHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 84.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingDockContentPadding + 84.dp),
         )
     }
 }

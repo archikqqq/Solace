@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2nox.app"
         minSdk = 29 // Minimum supported by the HEV Android AAR.
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.2.1"
+        versionCode = 9
+        versionName = "1.2.5"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a"))
@@ -65,6 +65,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.haze.core)
+    implementation(libs.haze.blur)
+    implementation(libs.haze.blur.material3)
     implementation(libs.okhttp)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(platform(libs.androidx.compose.bom))
