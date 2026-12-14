@@ -5,6 +5,13 @@ import org.junit.Test
 
 class WallpaperEffectStrengthTest {
     @Test
+    fun onlySecondaryScreensWithBlurSupportUseTheRequestedRadius() {
+        assertEquals(0f, wallpaperBlurDp(true, true, 12f), 0f)
+        assertEquals(0f, wallpaperBlurDp(false, false, 12f), 0f)
+        assertEquals(12f, wallpaperBlurDp(false, true, 12f), 0f)
+    }
+
+    @Test
     fun presetsUseSpecifiedBlurAndTint() {
         val presets = WallpaperEffectStrength.entries
 

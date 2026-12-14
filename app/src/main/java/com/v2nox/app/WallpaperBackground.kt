@@ -27,6 +27,9 @@ import coil3.request.ImageRequest
 import com.v2nox.app.ui.theme.SolaceMotion
 import java.io.File
 
+internal fun wallpaperBlurDp(isHome: Boolean, supportsBlur: Boolean, requested: Float): Float =
+    if (isHome || !supportsBlur) 0f else requested
+
 internal enum class WallpaperEffectStrength(val blurDp: Int, private val surfaceAlpha: Float, val tintAlpha: Float) {
     LIGHT(3, 0.25f, 0.08f),
     MEDIUM(6, 0.42f, 0.12f),
@@ -57,7 +60,7 @@ internal fun WallpaperBackground(
         label = "wallpaperTabScale",
     )
     val blurRadius by animateDpAsState(
-        targetValue = if (!supportsBlur) 0.dp else if (isHome) (targetBlur * 0.35f).dp else targetBlur.dp,
+        targetValue = wallpaperBlurDp(isHome, supportsBlur, targetBlur).dp,
         animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperBlur",
     )
