@@ -1,7 +1,6 @@
 *.iml
 .gradle
 /.kotlin/
-/local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -17,7 +16,14 @@ local.properties
 
 _ref/
 
-# Local release signing and exported APK
+# Local release signing
 *.jks
 /keystore.properties
-/solace-android-arm64.apk
+
+# Build outputs, signing keys, env files
+*.apk
+*.aab
+*.keystore
+.env
+.env.*
+!.env.example
