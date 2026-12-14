@@ -24,7 +24,7 @@ android {
         minSdk = 29 // Minimum supported by the HEV Android AAR.
         targetSdk = 36
         versionCode = 10
-        versionName = "1.3.0"
+        versionName = "1.2.6"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a"))
