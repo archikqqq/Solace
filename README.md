@@ -4,7 +4,7 @@
 
 **Требования:** Android 10+ · ARM64 (`arm64-v8a`) · Своя ссылка или подписка.
 
-[**Скачать APK**](https://github.com/archikqqq/Solace/releases/latest/download/solace-android-arm64.apk) · [Релизы и SHA-256](https://github.com/archikqqq/Solace/releases/latest)
+[**Скачать APK и проверить SHA-256**](https://github.com/archikqqq/Solace/releases/latest)
 
 ## Быстрый старт
 
