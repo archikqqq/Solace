@@ -2,7 +2,6 @@
 package com.v2nox.app
 
 import android.content.Context
-import android.util.Log
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
@@ -44,7 +43,6 @@ class SubscriptionFetcher(
             continuation.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    Log.w("V2NoxSub", "host=${request.url.host} exception=${e.javaClass.simpleName}")
                     if (continuation.isActive) continuation.resumeWithException(
                         IOException(networkErrorMessage(e), e),
                     )
@@ -53,21 +51,15 @@ class SubscriptionFetcher(
                 override fun onResponse(call: Call, response: Response) {
                     try {
                         val result = response.use {
-                            val info = "host=${it.request.url.host} HTTP=${it.code} Content-Type=${it.body?.contentType()?.let { type -> "${type.type}/${type.subtype}" } ?: "unknown"} Content-Encoding=${safeEncoding(it.header("Content-Encoding"))}"
-                            Log.w("V2NoxSub", "$info wireBytes=${it.body?.contentLength() ?: -1}")
                             if (!it.isSuccessful) throw ResponseException("HTTP ${it.code}")
                             val input = it.body?.byteStream() ?: throw ResponseException("Пустой ответ")
                             val bytes = readBody(input, it.header("Content-Encoding")) { continuation.isActive }
                             val body = String(bytes, Charsets.UTF_8)
                             if (body.trim().removePrefix("\uFEFF").isBlank()) throw ResponseException("Пустой ответ")
-                            FetchResult(body, SubscriptionHeaders.parse(it.headers.toMultimap()), it.request.url.host).also { fetched ->
-                                val prepared = fetched.preparedBody
-                                Log.w("V2NoxSub", "$info bodyBytes=${bytes.size} format=${prepared.format} decodedFormat=${prepared.decodedFormat}")
-                            }
+                            FetchResult(body, SubscriptionHeaders.parse(it.headers.toMultimap()), it.request.url.host)
                         }
                         if (continuation.isActive) continuation.resume(result)
                     } catch (e: Exception) {
-                        Log.w("V2NoxSub", "host=${response.request.url.host} exception=${e.javaClass.simpleName}")
                         if (continuation.isActive) continuation.resumeWithException(
                             if (e is ResponseException) e
                             else IOException(if (e is InterruptedIOException) networkErrorMessage(e) else "Не удалось распаковать или прочитать ответ подписки", e),
@@ -117,13 +109,6 @@ class SubscriptionFetcher(
             is UnknownHostException -> "Не удалось найти хост подписки"
             is SSLException -> "Ошибка защищённого соединения (TLS)"
             else -> "Ошибка подключения к серверу подписки"
-        }
-
-        private fun safeEncoding(value: String?): String = when (value?.trim()?.lowercase()) {
-            null -> "identity"
-            "gzip" -> "gzip"
-            "identity" -> "identity"
-            else -> "other"
         }
 
         // Explicit Accept-Encoding disables OkHttp's transparent gzip handling.

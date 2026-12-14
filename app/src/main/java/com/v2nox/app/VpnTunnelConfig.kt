@@ -7,6 +7,12 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.security.SecureRandom
 
+// An empty Android allowlist routes every app, including the VPN itself.
+internal fun applyAllowedApps(packages: Collection<String>, self: String, add: (String) -> Boolean) {
+    val added = packages.count { it != self && add(it) }
+    check(added > 0) { "Выберите хотя бы одно установленное приложение для VPN" }
+}
+
 internal class VpnTunnelConfig private constructor(
     val socks: LocalSocks,
     private val rawConfig: JSONObject?,

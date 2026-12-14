@@ -9,6 +9,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VpnTunnelConfigTest {
+    @org.junit.Test
+    fun allowlistRequiresAnInstalledAppOtherThanTheVpn() {
+        org.junit.Assert.assertThrows(IllegalStateException::class.java) {
+            applyAllowedApps(listOf("self", "removed"), "self") { it != "removed" }
+        }
+        val added = mutableListOf<String>()
+        applyAllowedApps(listOf("self", "one", "two"), "self", added::add)
+        org.junit.Assert.assertEquals(listOf("one", "two"), added)
+    }
+
     private val profile = ServerConfig("id", "JSON", "example.com", 443, outboundJson = """
         {
           "outbound": {"tag":"proxy","protocol":"freedom","streamSettings":{"network":"grpc"}},

@@ -2,7 +2,6 @@
 package com.v2nox.app
 
 import android.content.Context
-import android.util.Log
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -148,10 +147,7 @@ class SubscriptionRepository(context: Context) {
     }
 
     private fun parseResponse(response: SubscriptionFetcher.FetchResult): List<ServerConfig> {
-        val analysis = SubscriptionParser.analyze(response.preparedBody) { scheme, type ->
-            Log.w("V2NoxSub", "rejected scheme=$scheme exception=$type")
-        }
-        Log.w("V2NoxSub", "host=${response.host} format=${analysis.format} decodedFormat=${analysis.decodedFormat} servers=${analysis.servers.size}")
+        val analysis = SubscriptionParser.analyze(response.preparedBody)
         require(analysis.servers.isNotEmpty()) { analysis.failureMessage() }
         return analysis.servers
     }

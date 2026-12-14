@@ -151,7 +151,7 @@ class V2NoxVpnService : VpnService() {
         mutableError.value = null
         VpnStateHolder.mutableConnectedSinceMs.value = null
         VpnStateHolder.mutableState.value = VpnState.CONNECTING
-        SolaceLogBuffer.append("INFO", "VPN", "Подключение к ${config.name} (${config.protocol})")
+        SolaceLogBuffer.append("INFO", "VPN", "Подключение к VPN")
         try {
             startForeground(NOTIFICATION_ID, buildNotification("Подключение…"))
             val session = VpnTunnelConfig.create(config)
@@ -182,7 +182,7 @@ class V2NoxVpnService : VpnService() {
                 .addRoute("0.0.0.0", 0)
                 .addRoute("::", 0)
                 .addDnsServer(VpnTunnelConfig.DNS_IPV4)
-            if (settings.splitTunnelEnabled && settings.splitTunnelApps.isNotEmpty()) {
+            if (settings.splitTunnelEnabled) {
                 if (settings.splitTunnelBypassMode) {
                     builder.addDisallowedApplication(packageName)
                     settings.splitTunnelApps.forEach { pkg ->
@@ -190,8 +190,13 @@ class V2NoxVpnService : VpnService() {
                     }
                     SolaceLogBuffer.append("INFO", "Split", "Исключено приложений: ${settings.splitTunnelApps.size}")
                 } else {
-                    settings.splitTunnelApps.forEach { pkg ->
-                        if (pkg != packageName) runCatching { builder.addAllowedApplication(pkg) }
+                    applyAllowedApps(settings.splitTunnelApps, packageName) { pkg ->
+                        try {
+                            builder.addAllowedApplication(pkg)
+                            true
+                        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                            false
+                        }
                     }
                     SolaceLogBuffer.append("INFO", "Split", "Проксируются только выбранные приложения: ${settings.splitTunnelApps.size}")
                 }
@@ -211,7 +216,7 @@ class V2NoxVpnService : VpnService() {
             ActiveProxyLatency.start(config.id, session.socks)
             VpnStateHolder.mutableConnectedSinceMs.value = System.currentTimeMillis()
             VpnStateHolder.mutableState.value = VpnState.CONNECTED
-            SolaceLogBuffer.append("INFO", "VPN", "Туннель активен: ${config.name}")
+            SolaceLogBuffer.append("INFO", "VPN", "Туннель активен")
             updateNotification("Подключено: ${config.name}")
             monitorBridge()
         } catch (exception: Exception) {
@@ -246,7 +251,7 @@ class V2NoxVpnService : VpnService() {
     }
 
     private fun failVpn(message: String) {
-        SolaceLogBuffer.append("ERROR", "VPN", message)
+        SolaceLogBuffer.append("ERROR", "VPN", "Ошибка запуска или работы туннеля")
         mutableError.value = message
         stopVpnInternal()
     }
@@ -291,6 +296,7 @@ class V2NoxVpnService : VpnService() {
             operationMutex.withLock {
                 if (coreController != null) {
                     releaseTunnel()
+                    VpnStateHolder.mutableConnectedSinceMs.value = null
                     VpnStateHolder.mutableState.value = VpnState.DISCONNECTED
                 }
             }
@@ -349,7 +355,7 @@ class V2NoxVpnService : VpnService() {
             }
             override fun onEmitStatus(code: Long, message: String?): Long {
                 if (!message.isNullOrBlank()) {
-                    SolaceLogBuffer.append("CORE", "Xray:$code", message)
+                    SolaceLogBuffer.append("CORE", "Xray", "Код состояния: $code")
                 }
                 return 0L
             }
