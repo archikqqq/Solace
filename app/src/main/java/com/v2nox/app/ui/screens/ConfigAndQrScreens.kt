@@ -122,7 +122,7 @@ internal fun ConfigEditorScreen(
 
     val isRawJsonMode = config.rawUrl == null && (config.fullConfigJson != null || config.outboundJson != null)
     var name by rememberSaveable(config.id) { mutableStateOf(config.name) }
-    var payload by rememberSaveable(config.id) {
+    var payload by remember(config.id) {
         mutableStateOf(config.rawUrl ?: config.fullConfigJson ?: config.outboundJson.orEmpty())
     }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -206,6 +206,10 @@ internal fun ConfigEditorScreen(
                                 val trimmedName = name.trim()
                                 if (trimmedName.isEmpty()) {
                                     error = "Введите название профиля"
+                                    return@Button
+                                }
+                                if (payload.length > com.v2nox.app.SubscriptionFetcher.MAX_BODY_BYTES) {
+                                    error = "Слишком большая конфигурация"
                                     return@Button
                                 }
                                 if (isRawJsonMode) {

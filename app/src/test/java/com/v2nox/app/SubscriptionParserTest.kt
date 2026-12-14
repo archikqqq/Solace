@@ -8,6 +8,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SubscriptionParserTest {
+    @org.junit.Test
+    fun rejectsExcessiveLineCountsAndOversizedImports() {
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            SubscriptionParser.parse("ss://bad\n".repeat(20_001))
+        }
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            parseProfileImport("x".repeat(SubscriptionFetcher.MAX_BODY_BYTES + 1))
+        }
+    }
+
     private val vless = "vless://user@example.com:443?security=tls#First"
     private val trojan = "trojan://password@example.org:8443#Second"
 

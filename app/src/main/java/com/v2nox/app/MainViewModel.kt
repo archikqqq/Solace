@@ -196,7 +196,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             addSubscription(text.trim())
             return
         }
-        runCatching { parseProfileImport(text) }
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                runCatching { parseProfileImport(text) }
+            }
+            finishProfileImport(result)
+        }
+    }
+
+    private fun finishProfileImport(result: Result<List<ServerConfig>>) {
+        result
             .onSuccess { parsed ->
                 val existing = mutableUiState.value.savedConfigs
                 val identities = existing.map { it.identityKey }.toMutableSet()

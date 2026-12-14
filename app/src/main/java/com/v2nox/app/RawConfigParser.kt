@@ -11,6 +11,7 @@ object RawConfigParser {
 
     /** Null means a different dialect; an empty list means no supported proxies. */
     fun parse(body: String): List<ServerConfig>? {
+        require(body.length <= SubscriptionFetcher.MAX_BODY_BYTES) { "Слишком большая конфигурация" }
         val text = body.trim().removePrefix("\uFEFF").trim()
         if (!text.startsWith("[") && !text.startsWith("{")) return null
         val root = runCatching {
@@ -24,6 +25,7 @@ object RawConfigParser {
         }
         if (configs.none { it.optJSONArray("outbounds") != null }) return null
 
+        var remaining = SubscriptionFetcher.MAX_BODY_BYTES * 2
         return configs.flatMap { config ->
             val outbounds = config.optJSONArray("outbounds")?.objects().orEmpty()
             val proxies = outbounds.filter { it.optString("protocol") in proxyProtocols }
@@ -41,13 +43,19 @@ object RawConfigParser {
                     tag.isNotEmpty() -> tag
                     else -> address
                 }
-                val outbound = JSONObject(source.toString()).put("tag", "proxy")
+                val serialized = source.toString()
+                remaining -= serialized.length + name.length
+                require(remaining >= 0) { "Слишком большой набор профилей" }
+                val outbound = JSONObject(serialized).put("tag", "proxy")
                 val extra = JSONArray()
                 val visited = mutableSetOf(tag)
                 var dependency = if (fullConfig) null else source.dialerProxy()
                 while (!dependency.isNullOrBlank() && visited.add(dependency)) {
                     val linked = outbounds.firstOrNull { it.optString("tag") == dependency } ?: break
-                    extra.put(JSONObject(linked.toString()))
+                    val linkedJson = linked.toString()
+                    remaining -= linkedJson.length
+                    require(remaining >= 0) { "Слишком большой набор профилей" }
+                    extra.put(JSONObject(linkedJson))
                     dependency = linked.dialerProxy()
                 }
                 ServerConfig(

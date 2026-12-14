@@ -23,6 +23,8 @@ object SubscriptionParser {
         }
     }
 
+    private val schemePattern = Regex("^([a-zA-Z][a-zA-Z0-9+.-]{0,31})://")
+
     fun parse(body: String): List<ServerConfig> = analyze(body).servers
 
     /** Only a validated scheme and exception type reach the callback, never link contents. */
@@ -31,11 +33,13 @@ object SubscriptionParser {
 
     internal fun analyze(body: PreparedBody, onRejected: (String, String) -> Unit = { _, _ -> }): Analysis {
         val (text, format, decodedFormat, bodyBytes) = body
-        val lines = text.lineSequence().map(String::trim).filter(String::isNotBlank).toList()
+        val lines = text.lineSequence().map(String::trim).filter(String::isNotBlank)
+        var lineCount = 0
         val schemes = linkedMapOf<String, Int>()
         val rawServers = if (decodedFormat == "json") RawConfigParser.parse(text) else null
         val servers = rawServers ?: if (decodedFormat == "links") lines.mapNotNull { line ->
-            val scheme = Regex("^([a-zA-Z][a-zA-Z0-9+.-]{0,31})://").find(line)
+            require(++lineCount <= 20_000) { "Слишком много строк в подписке" }
+            val scheme = schemePattern.find(line)
                 ?.groupValues?.get(1)?.lowercase()
             if (scheme != null) schemes[scheme] = (schemes[scheme] ?: 0) + 1
             try {
@@ -44,15 +48,16 @@ object SubscriptionParser {
                 onRejected(scheme ?: "unknown", e.javaClass.simpleName)
                 null
             }
-        }.distinctBy { it.rawUrl } else emptyList()
-        return Analysis(servers, format, decodedFormat, lines.size, schemes, bodyBytes)
+        }.distinctBy { it.rawUrl }.toList() else emptyList()
+        if (decodedFormat != "links") lineCount = lines.count()
+        return Analysis(servers, format, decodedFormat, lineCount, schemes, bodyBytes)
     }
 
     fun isNestedSubscriptionUrl(body: String): String? = isNestedSubscriptionUrl(prepareBody(body))
 
     internal fun isNestedSubscriptionUrl(body: PreparedBody): String? {
         val lines = body.text.lineSequence().map(String::trim)
-            .filter(String::isNotBlank).toList()
+            .filter(String::isNotBlank)
         val url = lines.singleOrNull() ?: return null
         return url.takeIf {
             it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
@@ -60,6 +65,7 @@ object SubscriptionParser {
     }
 
     internal fun prepareBody(body: String): PreparedBody {
+        require(body.length <= SubscriptionFetcher.MAX_BODY_BYTES) { "Слишком большая подписка" }
         val cleanBody = clean(body)
         val text = decodeBody(cleanBody)
         val decodedFormat = detectFormat(text)

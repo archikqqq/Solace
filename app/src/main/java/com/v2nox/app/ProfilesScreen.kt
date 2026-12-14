@@ -87,6 +87,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -161,16 +165,23 @@ internal fun ProfilesScreen(
         }
     }
 
+    val importScope = rememberCoroutineScope()
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                    ?: error("Не удалось прочитать файл")
-            }.onSuccess { content ->
-                if (content.isBlank()) transientMessage = "Выбранный файл пуст"
-                else onImport(content)
-            }.onFailure {
-                transientMessage = it.message ?: "Не удалось прочитать файл конфигурации"
+            importScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val input = context.contentResolver.openInputStream(uri)
+                            ?: error("Не удалось прочитать файл")
+                        SubscriptionFetcher.readBody(input, null).decodeToString()
+                    }
+                }
+                result.onSuccess { content ->
+                    if (content.isBlank()) transientMessage = "Выбранный файл пуст"
+                    else onImport(content)
+                }.onFailure {
+                    transientMessage = it.message ?: "Не удалось прочитать файл конфигурации"
+                }
             }
         }
     }
@@ -706,7 +717,8 @@ private fun ImportProfileSheet(
     onImport: (String) -> Unit,
     onAddSubscription: (String) -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var text by remember { mutableStateOf("") }
     var subscriptionMode by rememberSaveable { mutableStateOf(initialSubscriptionMode) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -777,9 +789,15 @@ private fun ImportProfileSheet(
                     if (subscriptionMode) onAddSubscription(text.trim())
                     else {
                         if (isSubscriptionUrl(text)) onAddSubscription(text.trim())
-                        else runCatching { parseProfileImport(text) }
-                            .onSuccess { onImport(text) }
-                            .onFailure { error = it.message ?: "Не удалось прочитать профиль" }
+                        else scope.launch {
+                            val input = text
+                            val result = withContext(Dispatchers.Default) {
+                                runCatching { parseProfileImport(input) }
+                            }
+                            if (input == text) result
+                                .onSuccess { onImport(input) }
+                                .onFailure { error = it.message ?: "Не удалось прочитать профиль" }
+                        }
                     }
                 },
                 enabled = text.isNotBlank(),
