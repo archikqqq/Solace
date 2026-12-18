@@ -54,7 +54,9 @@ class DashboardTest {
                 }
             }
         }
-        for (label in listOf("Главная", "Профили", "Настройки")) {
+        compose.onNodeWithText("Главная").assertIsDisplayed()
+        for (label in listOf("Профили", "Настройки")) {
+            compose.onNodeWithText(label).assertDoesNotExist()
             compose.onNodeWithContentDescription(label).assertIsDisplayed()
         }
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Сайты России"))

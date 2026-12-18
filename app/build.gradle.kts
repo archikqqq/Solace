@@ -23,7 +23,7 @@ android {
         applicationId = "com.v2nox.app"
         minSdk = 29 // Minimum supported by the HEV Android AAR.
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         versionName = "1.2.7"
 
         ndk {

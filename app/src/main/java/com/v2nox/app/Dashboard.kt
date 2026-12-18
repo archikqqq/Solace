@@ -76,7 +76,6 @@ import com.v2nox.app.ui.components.scrollBlurSource
 import com.v2nox.app.ui.components.segmentedItemShape
 import com.v2nox.app.ui.designsystem.tokens.LocalSolaceSpacing
 import com.v2nox.app.ui.designsystem.tokens.SolaceTypography
-import com.v2nox.app.ui.theme.LocalHasCustomWallpaper
 import com.v2nox.app.ui.theme.SolaceMotion
 import java.time.LocalTime
 import java.util.Locale
@@ -153,10 +152,6 @@ internal fun Dashboard(
                         modifier = Modifier.size(if (compact) 120.dp else 156.dp),
                     )
                     Column(
-                        modifier = if (LocalHasCustomWallpaper.current) {
-                            Modifier.background(scheme.surface.copy(alpha = 0.90f), MaterialTheme.shapes.large)
-                                .padding(horizontal = 20.dp, vertical = 8.dp)
-                        } else Modifier,
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -168,19 +163,23 @@ internal fun Dashboard(
                                 VpnState.DISCONNECTED -> "VPN отключён"
                             },
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = MaterialTheme.typography.headlineMediumEmphasized,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = scheme.onSurface,
                             textAlign = TextAlign.Center,
                         )
-                        if (connected) {
-                            SessionTimer(state.connectedSinceMs)
-                        } else if (needsServer) {
-                            Text(
-                                "Выберите профиль для подключения",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = scheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
+                        Text(
+                            text = when {
+                                needsServer -> "Выберите профиль для подключения"
+                                idle -> "Нажмите, чтобы подключиться"
+                                connected -> "Нажмите, чтобы отключить VPN"
+                                state.vpnState == VpnState.CONNECTING -> "Нажмите, чтобы отменить"
+                                else -> "Завершаем соединение…"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = scheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        if (connected) SessionTimer(state.connectedSinceMs)
                     }
                 }
             }
