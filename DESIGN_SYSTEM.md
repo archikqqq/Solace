@@ -70,32 +70,14 @@
 
 ## Типографика
 
-`SolaceTypography.scale` использует встроенный вариативный Inter из действующей темы. Для Display, Headline и Title Large используется `opsz = 32`. Для остальных ролей действует `opsz = 14`. Размер, высота строки и трекинг указаны в sp. Усиленные варианты сохраняют метрики базовых стилей.
-
-| Роль | Размер / строка | Трекинг | Вес | Усиленный вес |
-| --- | ---: | ---: | ---: | ---: |
-| `displayLarge` | 40 / 48 | -0.75 | 800 | 800 |
-| `displayMedium` | 36 / 44 | -0.5 | 700 | 800 |
-| `displaySmall` | 32 / 40 | -0.25 | 700 | 800 |
-| `headlineLarge` | 30 / 38 | -0.25 | 700 | 800 |
-| `headlineMedium` | 28 / 36 | -0.15 | 700 | 800 |
-| `headlineSmall` | 24 / 32 | 0 | 600 | 700 |
-| `titleLarge` | 22 / 28 | 0 | 600 | 700 |
-| `titleMedium` | 16 / 24 | 0.1 | 600 | 700 |
-| `titleSmall` | 14 / 20 | 0.1 | 600 | 700 |
-| `bodyLarge` | 16 / 24 | 0.1 | 400 | 600 |
-| `bodyMedium` | 14 / 20 | 0.1 | 400 | 600 |
-| `bodySmall` | 12 / 16 | 0.1 | 400 | 600 |
-| `labelLarge` | 14 / 20 | 0.1 | 600 | 700 |
-| `labelMedium` | 12 / 16 | 0.2 | 600 | 700 |
-| `labelSmall` | 11 / 16 | 0.2 | 600 | 700 |
+`SolaceTypography.scale` использует [Google Sans](https://github.com/google/fonts/tree/main/ofl/googlesans) с поддержкой кириллицы. Размеры, высоту строк, трекинг и веса всех 30 стилей задаёт `Typography(fontFamily = googleSans)` из Compose Material 3. Обычные заголовки используют вес 400, усиленные Headline и Title Large — 500. Для основного текста используется Body, для подписей — Label.
 
 Метрики используют OpenType `tnum` для одинаковой ширины цифр.
 
 | Токен | Основа | Пример |
 | --- | --- | --- |
 | `SolaceTypography.ping` | `labelMedium` | 24 ms |
-| `SolaceTypography.speed` | `headlineMedium` | 128.40 Mb/s |
+| `SolaceTypography.speed` | `titleMedium` | 12.8 МБ/с |
 | `SolaceTypography.timer` | `titleLarge` | 00:18:42 |
 
 ## Формы и отступы

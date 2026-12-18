@@ -12,7 +12,7 @@ object SolaceTypography {
         @Composable get() = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
 
     val speed: TextStyle
-        @Composable get() = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum")
+        @Composable get() = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
 
     val timer: TextStyle
         @Composable get() = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")

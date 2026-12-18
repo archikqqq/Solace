@@ -10,7 +10,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import com.v2nox.app.ui.designsystem.tokens.LocalSolaceExtendedColors
@@ -49,7 +48,6 @@ fun SolaceExpressiveTheme(
         else -> LightColorScheme
     }
     val effectiveScheme = if (darkTheme && oledBlack) baseScheme.asOledBlackScheme() else baseScheme
-    val typography = remember(context) { buildSolaceTypography(context) }
 
     CompositionLocalProvider(
         LocalSolaceExtendedColors provides solaceExtendedColors(darkTheme),
@@ -61,7 +59,7 @@ fun SolaceExpressiveTheme(
         MaterialExpressiveTheme(
             colorScheme = effectiveScheme,
             motionScheme = SolaceMotion,
-            typography = typography,
+            typography = Typography,
             shapes = SolaceShapes.material,
             content = content,
         )

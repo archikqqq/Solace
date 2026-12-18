@@ -28,7 +28,11 @@ import com.v2nox.app.ui.theme.SolaceMotion
 import java.io.File
 
 internal fun wallpaperBlurDp(isHome: Boolean, supportsBlur: Boolean, requested: Float): Float =
-    if (isHome || !supportsBlur) 0f else requested
+    when {
+        !supportsBlur -> 0f
+        isHome -> requested.coerceIn(0f, WallpaperEffectStrength.LIGHT.blurDp.toFloat())
+        else -> requested
+    }
 
 internal enum class WallpaperEffectStrength(val blurDp: Int, private val surfaceAlpha: Float, val tintAlpha: Float) {
     LIGHT(3, 0.25f, 0.08f),
@@ -80,7 +84,7 @@ internal fun WallpaperBackground(
         label = "wallpaperTintAlpha",
     )
 
-    Box(modifier.clipToBounds().background(colors.background)) {
+    Box(modifier.clipToBounds().background(colors.surface)) {
         if (path != null) {
             val context = LocalContext.current
             val imageLayerModifier = Modifier
@@ -133,9 +137,9 @@ internal fun WallpaperBackground(
 
             val homeVignetteBrush = remember(colors.surface, targetDim) {
                 Brush.verticalGradient(
-                    0.00f to colors.surface.copy(alpha = (0.44f + targetDim * 0.40f).coerceAtMost(0.92f)),
-                    0.24f to colors.surface.copy(alpha = (0.18f + targetDim * 0.24f).coerceAtMost(0.80f)),
-                    0.46f to colors.surface.copy(alpha = (0.10f + targetDim * 0.16f).coerceAtMost(0.70f)),
+                    0.00f to colors.surface.copy(alpha = (0.78f + targetDim * 0.18f).coerceAtMost(0.92f)),
+                    0.24f to colors.surface.copy(alpha = (0.36f + targetDim * 0.36f).coerceAtMost(0.80f)),
+                    0.46f to colors.surface.copy(alpha = (0.28f + targetDim * 0.38f).coerceAtMost(0.70f)),
                     0.72f to colors.surface.copy(alpha = (0.45f + targetDim * 0.35f).coerceAtMost(0.90f)),
                     1.00f to colors.surface.copy(alpha = (0.64f + targetDim * 0.30f).coerceAtMost(0.94f)),
                 )

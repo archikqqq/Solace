@@ -492,7 +492,7 @@ internal fun ProfilesScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = 88.dp),
+                .padding(end = 16.dp, bottom = FloatingDockContentPadding),
             button = {
                 ToggleFloatingActionButton(
                     checked = fabMenuExpanded,

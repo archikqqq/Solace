@@ -10,7 +10,7 @@ Solace uses the following components. Their original licenses continue to apply.
 | HEV Socks5 Tunnel 2.20.0 | [MIT notice and SHA-256](NOTICE-hev-socks5-tunnel.txt), [release](https://github.com/heiher/hev-socks5-tunnel/releases/tag/2.20.0), [source](https://github.com/heiher/hev-socks5-tunnel/tree/2.20.0). |
 | Chumpy subscription code | [MIT notice](licenses/NOTICE-Chumpy.md), [source](https://github.com/ChumpyXray/Chumpy). |
 | AndroidX, Jetpack Compose, Kotlin, Kotlin Coroutines, OkHttp, Okio | [Apache-2.0](licenses/Apache-2.0.txt). Sources [AndroidX](https://android.googlesource.com/platform/frameworks/support/), [Kotlin](https://github.com/JetBrains/kotlin), [Coroutines](https://github.com/Kotlin/kotlinx.coroutines), [OkHttp](https://github.com/square/okhttp), [Okio](https://github.com/square/okio). OkHttp's [Public Suffix List](https://publicsuffix.org/list/) is covered by [MPL-2.0](licenses/MPL-2.0.txt). |
-| Inter typeface | [SIL Open Font License 1.1](https://github.com/rsms/inter/blob/master/LICENSE.txt). The full notice is in `res/raw/inter_license.txt` and `docs/inter-license.txt` in the [Solace source](https://github.com/archikqqq/Solace). |
+| Google Sans | [SIL Open Font License 1.1](https://github.com/google/fonts/tree/main/ofl/googlesans). See `assets/licenses/GoogleSans-OFL.txt`. |
 
 The Go and HEV dependency notices are included in [native-dependencies.txt](licenses/native-dependencies.txt).
 

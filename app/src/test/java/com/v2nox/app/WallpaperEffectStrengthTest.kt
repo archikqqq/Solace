@@ -5,8 +5,11 @@ import org.junit.Test
 
 class WallpaperEffectStrengthTest {
     @Test
-    fun onlySecondaryScreensWithBlurSupportUseTheRequestedRadius() {
-        assertEquals(0f, wallpaperBlurDp(true, true, 12f), 0f)
+    fun homeCapsBlurAtLightAndRespectsLowerSettings() {
+        assertEquals(3f, wallpaperBlurDp(true, true, 12f), 0f)
+        assertEquals(1f, wallpaperBlurDp(true, true, 1f), 0f)
+        assertEquals(0f, wallpaperBlurDp(true, true, 0f), 0f)
+        assertEquals(0f, wallpaperBlurDp(true, false, 12f), 0f)
         assertEquals(0f, wallpaperBlurDp(false, false, 12f), 0f)
         assertEquals(12f, wallpaperBlurDp(false, true, 12f), 0f)
     }

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.v2nox.app.ui.components.LocalSolaceHaze
@@ -56,12 +55,11 @@ internal fun MainScreen(
     var returnDestination by rememberSaveable { mutableStateOf(MainDestination.Servers) }
     BackHandler(enabled = destination != MainDestination.Home) {
         destination = when (destination) {
-            MainDestination.Routing, MainDestination.SplitTunneling, MainDestination.Logs, MainDestination.About -> MainDestination.Settings
-            MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> returnDestination
+            MainDestination.Routing, MainDestination.SplitTunneling, MainDestination.About -> MainDestination.Settings
+            MainDestination.Logs, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> returnDestination
             else -> MainDestination.Home
         }
     }
-    // The dock overlays content; scroll containers reserve trailing space for it.
     val glassEnabled = rememberSolaceBlurEnabled(appearance.frostedGlass)
     val haze = if (glassEnabled) rememberHazeState() else null
     val snackbar = remember { SnackbarHostState() }
@@ -84,7 +82,19 @@ internal fun MainScreen(
             )
             Scaffold(
                 containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onBackground,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
+                    FloatingNavigationDock(
+                        selected = when (destination) {
+                            MainDestination.Home -> MainDestination.Home
+                            MainDestination.Logs -> returnDestination
+                            MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> MainDestination.Servers
+                            else -> MainDestination.Settings
+                        },
+                        onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
+                    )
+                },
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             ) { padding ->
                 val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
@@ -97,10 +107,8 @@ internal fun MainScreen(
                         onPing = { contextHaptic(view); viewModel.refreshPing() },
                         onRefreshActive = { contextHaptic(view); viewModel.refreshActiveConfig() },
                         onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
-                        onToggleRussiaRouting = { enabled ->
-                            tabHaptic(view)
-                            viewModel.setRouteRussiaDirect(enabled)
-                        },
+                        onToggleRussiaRouting = viewModel::setRouteRussiaDirect,
+                        onOpenLogs = { returnDestination = MainDestination.Home; destination = MainDestination.Logs },
                         onDismissError = viewModel::dismissError,
                         modifier = screenModifier,
                     )
@@ -126,13 +134,13 @@ internal fun MainScreen(
                         appearance, appearanceRepository, viewModel.subscriptionRepository,
                         onRouting = { destination = MainDestination.Routing },
                         onSplitTunneling = { destination = MainDestination.SplitTunneling },
-                        onLogs = { destination = MainDestination.Logs },
+                        onLogs = { returnDestination = MainDestination.Settings; destination = MainDestination.Logs },
                         onAbout = { destination = MainDestination.About },
                         modifier = screenModifier,
                     )
                     MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
                     MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                    MainDestination.Logs -> LogsScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                    MainDestination.Logs -> LogsScreen(onBack = { destination = returnDestination }, modifier = screenModifier)
                     MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
                     MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
                         ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
@@ -146,29 +154,16 @@ internal fun MainScreen(
                     }
                     MainDestination.QrScanner -> QrScannerScreen(
                         onScanned = { viewModel.importFromClipboard(it); destination = returnDestination },
-                        onBack = { destination = returnDestination }, modifier = screenModifier.padding(bottom = FloatingDockContentPadding),
+                        onBack = { destination = returnDestination }, modifier = screenModifier,
                     )
                 }
             }
-            SnackbarHost(
-                hostState = snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-                    .padding(bottom = FloatingDockContentPadding),
-            )
-            FloatingNavigationDock(
-                selected = when (destination) {
-                    MainDestination.Home -> MainDestination.Home
-                    MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> MainDestination.Servers
-                    else -> MainDestination.Settings
-                },
-                onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
     }
 }
 
-internal val FloatingDockContentPadding = 112.dp
+// Extra breathing room inside the viewport already inset by Scaffold.
+internal val FloatingDockContentPadding = 16.dp
 
 private fun confirmHaptic(view: View) {
     view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK)
