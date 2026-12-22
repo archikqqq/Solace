@@ -44,7 +44,13 @@ private fun MainDestination.tab(logsOrigin: MainDestination): MainDestination = 
     MainDestination.Logs -> logsOrigin
     MainDestination.Servers, MainDestination.ConfigEditor, MainDestination.QrDisplay,
     MainDestination.QrScanner -> MainDestination.Servers
-    else -> MainDestination.Settings
+    MainDestination.Settings, MainDestination.Routing, MainDestination.SplitTunneling,
+    MainDestination.About -> MainDestination.Settings
+}
+
+internal fun MainDestination.backTarget(logsOrigin: MainDestination): MainDestination {
+    val parent = tab(logsOrigin)
+    return if (this == parent) MainDestination.Home else parent
 }
 
 internal fun screenEnterOffset(
@@ -115,14 +121,9 @@ internal fun MainScreen(
     var destination by rememberSaveable { mutableStateOf(MainDestination.Home) }
     var editingConfigId by rememberSaveable { mutableStateOf<String?>(null) }
     var displayedQrConfigId by rememberSaveable { mutableStateOf<String?>(null) }
-    var returnDestination by rememberSaveable { mutableStateOf(MainDestination.Servers) }
-    BackHandler(enabled = destination != MainDestination.Home) {
-        destination = when (destination) {
-            MainDestination.Routing, MainDestination.SplitTunneling, MainDestination.About -> MainDestination.Settings
-            MainDestination.Logs, MainDestination.ConfigEditor, MainDestination.QrDisplay, MainDestination.QrScanner -> returnDestination
-            else -> MainDestination.Home
-        }
-    }
+    var logsOrigin by rememberSaveable { mutableStateOf(MainDestination.Home) }
+    val navigateBack = { destination = destination.backTarget(logsOrigin) }
+    BackHandler(enabled = destination != MainDestination.Home, onBack = navigateBack)
     val glassEnabled = rememberSolaceBlurEnabled(appearance.frostedGlass)
     val haze = if (glassEnabled) rememberHazeState() else null
     val snackbar = remember { SnackbarHostState() }
@@ -149,13 +150,13 @@ internal fun MainScreen(
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     FloatingNavigationDock(
-                        selected = destination.tab(returnDestination),
+                        selected = destination.tab(logsOrigin),
                         onSelect = { if (it != destination) { tabHaptic(view); destination = it } },
                     )
                 },
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             ) { padding ->
-                ScreenTransition(destination, returnDestination, padding) { screen, screenModifier ->
+                ScreenTransition(destination, logsOrigin, padding) { screen, screenModifier ->
                     when (screen) {
                         MainDestination.Home -> Dashboard(
                             state = state,
@@ -165,7 +166,7 @@ internal fun MainScreen(
                             onRefreshActive = { contextHaptic(view); viewModel.refreshActiveConfig() },
                             onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                             onToggleRussiaRouting = viewModel::setRouteRussiaDirect,
-                            onOpenLogs = { returnDestination = MainDestination.Home; destination = MainDestination.Logs },
+                            onOpenLogs = { logsOrigin = MainDestination.Home; destination = MainDestination.Logs },
                             onDismissError = viewModel::dismissError,
                             modifier = screenModifier,
                         )
@@ -182,41 +183,41 @@ internal fun MainScreen(
                             onPingServer = { contextHaptic(view); viewModel.pingServer(it) },
                             onPingAll = { contextHaptic(view); viewModel.pingAllServers() },
                             onDismissError = viewModel::dismissError,
-                            onEditConfig = { editingConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.ConfigEditor },
-                            onShowQr = { displayedQrConfigId = it.id; returnDestination = MainDestination.Servers; destination = MainDestination.QrDisplay },
-                            onOpenQrScanner = { returnDestination = MainDestination.Servers; destination = MainDestination.QrScanner },
+                            onEditConfig = { editingConfigId = it.id; destination = MainDestination.ConfigEditor },
+                            onShowQr = { displayedQrConfigId = it.id; destination = MainDestination.QrDisplay },
+                            onOpenQrScanner = { destination = MainDestination.QrScanner },
                             modifier = screenModifier,
                         )
                         MainDestination.Settings -> SettingsScreen(
                             appearance, appearanceRepository, viewModel.subscriptionRepository,
                             onRouting = { destination = MainDestination.Routing },
                             onSplitTunneling = { destination = MainDestination.SplitTunneling },
-                            onLogs = { returnDestination = MainDestination.Settings; destination = MainDestination.Logs },
+                            onLogs = { logsOrigin = MainDestination.Settings; destination = MainDestination.Logs },
                             onAbout = { destination = MainDestination.About },
                             modifier = screenModifier,
                         )
-                        MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                        MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
-                        MainDestination.Logs -> LogsScreen(onBack = { destination = returnDestination }, modifier = screenModifier)
-                        MainDestination.About -> AboutScreen(onBack = { destination = MainDestination.Settings }, modifier = screenModifier)
+                        MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = navigateBack, modifier = screenModifier)
+                        MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = navigateBack, modifier = screenModifier)
+                        MainDestination.Logs -> LogsScreen(onBack = navigateBack, modifier = screenModifier)
+                        MainDestination.About -> AboutScreen(onBack = navigateBack, modifier = screenModifier)
                         MainDestination.ConfigEditor -> state.savedConfigs.firstOrNull { it.id == editingConfigId }?.let { config ->
-                            ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = { destination = returnDestination }, modifier = screenModifier)
+                            ConfigEditorScreen(config, onSave = viewModel::updateConfig, onBack = navigateBack, modifier = screenModifier)
                         } ?: ProfilesScreen(state, onSelect = viewModel::selectConfig, onDelete = viewModel::deleteConfig, onRename = viewModel::renameConfig,
                             onImport = viewModel::importFromClipboard, onAddSubscription = viewModel::addSubscription,
                             onRefreshSubscription = viewModel::refreshSubscription, onDeleteSubscription = viewModel::deleteSubscription,
                             onRefreshAllSubscriptions = viewModel::refreshAllSubscriptions, onPingServer = viewModel::pingServer,
                             onPingAll = viewModel::pingAllServers, onDismissError = viewModel::dismissError, modifier = screenModifier)
                         MainDestination.QrDisplay -> state.savedConfigs.firstOrNull { it.id == displayedQrConfigId }?.let { config ->
-                            QrDisplayScreen(config, onBack = { destination = returnDestination }, modifier = screenModifier)
+                            QrDisplayScreen(config, onBack = navigateBack, modifier = screenModifier)
                         }
                         MainDestination.QrScanner -> QrScannerScreen(
                             onScanned = {
                                 if (destination == MainDestination.QrScanner) {
                                     viewModel.importFromClipboard(it)
-                                    destination = returnDestination
+                                    navigateBack()
                                 }
                             },
-                            onBack = { destination = returnDestination },
+                            onBack = navigateBack,
                             modifier = screenModifier.padding(bottom = LocalDockHeight.current),
                         )
                     }

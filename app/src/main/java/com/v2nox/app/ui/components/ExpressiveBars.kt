@@ -98,6 +98,7 @@ internal fun SolaceFloatingNavigationDock(
         val showLabel = maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.3f
         Row(
             Modifier
+                .selectableGroup()
                 .navigationBarsPadding()
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -114,7 +115,6 @@ internal fun SolaceFloatingNavigationDock(
                 expandedShadowElevation = 0.dp,
             ) {
                 Row(
-                    Modifier.selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

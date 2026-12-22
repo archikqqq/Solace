@@ -6,6 +6,21 @@ import org.junit.Test
 
 class ScreenTransitionTest {
     @Test
+    fun backUsesTheCurrentScreenAndOnlyLogsDependOnTheirOrigin() {
+        for (origin in listOf(Home, Settings)) {
+            assertEquals(origin, Logs.backTarget(origin))
+            for (screen in listOf(QrDisplay, QrScanner, ConfigEditor)) {
+                assertEquals(Servers, screen.backTarget(origin))
+            }
+            for (screen in listOf(Routing, SplitTunneling, About)) {
+                assertEquals(Settings, screen.backTarget(origin))
+            }
+            assertEquals(Home, Servers.backTarget(origin))
+            assertEquals(Home, Settings.backTarget(origin))
+        }
+    }
+
+    @Test
     fun tabChangesFollowDockOrderAndNestedScreensSlideBackToTheirOrigin() {
         assertEquals(20, screenEnterOffset(Home, Settings, Home, 320))
         assertEquals(-20, screenEnterOffset(Routing, Servers, Home, 320))
