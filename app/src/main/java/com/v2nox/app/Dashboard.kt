@@ -1,7 +1,14 @@
 package com.v2nox.app
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -137,11 +144,15 @@ internal fun Dashboard(
 
             item {
                 Column(
-                    Modifier.fillMaxWidth().padding(vertical = when {
-                        compact -> 4.dp
-                        idle -> 40.dp
-                        else -> 20.dp
-                    }),
+                    Modifier.fillMaxWidth().padding(vertical = animateDpAsState(
+                        targetValue = when {
+                            compact -> 4.dp
+                            idle -> 40.dp
+                            else -> 20.dp
+                        },
+                        animationSpec = SolaceMotion.defaultSpatialSpec(),
+                        label = "connectionPadding",
+                    ).value),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -152,6 +163,7 @@ internal fun Dashboard(
                         modifier = Modifier.size(if (compact) 120.dp else 156.dp),
                     )
                     Column(
+                        modifier = Modifier.animateContentSize(SolaceMotion.defaultSpatialSpec(), alignment = Alignment.TopCenter),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -182,10 +194,15 @@ internal fun Dashboard(
                         if (connected) SessionTimer(state.connectedSinceMs)
                     }
                 }
-            }
-
-            if (connected) {
-                item { TelemetryRow(state, onPing) }
+                AnimatedVisibility(
+                    visible = connected,
+                    enter = expandVertically(SolaceMotion.defaultSpatialSpec(), Alignment.Top) +
+                        fadeIn(SolaceMotion.defaultEffectsSpec()),
+                    exit = shrinkVertically(SolaceMotion.defaultSpatialSpec(), Alignment.Top) +
+                        fadeOut(SolaceMotion.fastEffectsSpec()),
+                ) {
+                    Box(Modifier.padding(top = spacing.cardGap)) { TelemetryRow(state, onPing) }
+                }
             }
             item {
                 SegmentedColumn {
