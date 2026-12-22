@@ -23,6 +23,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -67,7 +68,8 @@ internal fun screenEnterOffset(
 private fun ScreenTransition(
     destination: MainDestination,
     logsOrigin: MainDestination,
-    content: @Composable (MainDestination) -> Unit,
+    padding: PaddingValues,
+    content: @Composable (MainDestination, Modifier) -> Unit,
 ) {
     AnimatedContent(
         targetState = destination,
@@ -87,7 +89,9 @@ private fun ScreenTransition(
             enter togetherWith exit
         },
         label = "screenTransition",
-    ) { screen -> content(screen) }
+    ) { screen ->
+        DockContent(padding) { modifier -> content(screen, modifier) }
+    }
 }
 
 /** Presentation only: connection and import operations remain owned by the ViewModel. */
@@ -151,9 +155,7 @@ internal fun MainScreen(
                 },
                 contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
             ) { padding ->
-                val screenModifier = Modifier.fillMaxSize().statusBarsPadding()
-                    .padding(padding).consumeWindowInsets(padding)
-                ScreenTransition(destination, returnDestination) { screen ->
+                ScreenTransition(destination, returnDestination, padding) { screen, screenModifier ->
                     when (screen) {
                         MainDestination.Home -> Dashboard(
                             state = state,
@@ -206,16 +208,17 @@ internal fun MainScreen(
                             onPingAll = viewModel::pingAllServers, onDismissError = viewModel::dismissError, modifier = screenModifier)
                         MainDestination.QrDisplay -> state.savedConfigs.firstOrNull { it.id == displayedQrConfigId }?.let { config ->
                             QrDisplayScreen(config, onBack = { destination = returnDestination }, modifier = screenModifier)
-                    }
-                    MainDestination.QrScanner -> QrScannerScreen(
-                        onScanned = {
-                            if (destination == MainDestination.QrScanner) {
-                                viewModel.importFromClipboard(it)
-                                destination = returnDestination
-                            }
-                        },
-                        onBack = { destination = returnDestination }, modifier = screenModifier,
-                    )
+                        }
+                        MainDestination.QrScanner -> QrScannerScreen(
+                            onScanned = {
+                                if (destination == MainDestination.QrScanner) {
+                                    viewModel.importFromClipboard(it)
+                                    destination = returnDestination
+                                }
+                            },
+                            onBack = { destination = returnDestination },
+                            modifier = screenModifier.padding(bottom = LocalDockHeight.current),
+                        )
                     }
                 }
             }
@@ -223,8 +226,23 @@ internal fun MainScreen(
     }
 }
 
-// Extra breathing room inside the viewport already inset by Scaffold.
-internal val FloatingDockContentPadding = 16.dp
+internal val LocalDockHeight = compositionLocalOf { 0.dp }
+
+internal val FloatingDockContentPadding
+    @Composable get() = LocalDockHeight.current + 16.dp
+
+// Keep the viewport behind the dock. Only scroll tails and fixed actions need bottom clearance.
+@Composable
+internal fun DockContent(padding: PaddingValues, content: @Composable (Modifier) -> Unit) {
+    val direction = LocalLayoutDirection.current
+    CompositionLocalProvider(LocalDockHeight provides padding.calculateBottomPadding()) {
+        content(
+            Modifier.fillMaxSize().statusBarsPadding()
+                .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
+                .consumeWindowInsets(padding),
+        )
+    }
+}
 
 private fun confirmHaptic(view: View) {
     view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK)

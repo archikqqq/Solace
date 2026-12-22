@@ -109,7 +109,7 @@ internal fun Dashboard(
     val scheme = MaterialTheme.colorScheme
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        val compact = maxHeight < 600.dp
+        val compact = maxHeight - LocalDockHeight.current < 600.dp
         val showLeadingIcons = maxWidth.value >= 288f * LocalDensity.current.fontScale
         LazyColumn(
             modifier = Modifier.widthIn(max = 552.dp).fillMaxSize().scrollBlurSource(),

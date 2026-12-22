@@ -3,6 +3,7 @@ package com.v2nox.app.ui.screens
 import com.v2nox.app.ui.components.scrollBlurSource
 import com.v2nox.app.ui.components.glassOverlay
 import com.v2nox.app.FloatingDockContentPadding
+import com.v2nox.app.LocalDockHeight
 import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -154,7 +155,7 @@ internal fun LogsScreen(
                         description = "События подключения, ядра Xray и раздельного туннелирования появятся здесь автоматически.",
                         primaryActionLabel = "Вернуться",
                         onPrimaryAction = onBack,
-                        modifier = Modifier.align(Alignment.Center),
+                        modifier = Modifier.align(Alignment.Center).padding(bottom = LocalDockHeight.current),
                     )
                 } else {
                     Surface(

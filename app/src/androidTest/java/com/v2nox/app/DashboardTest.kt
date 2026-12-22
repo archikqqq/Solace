@@ -1,7 +1,5 @@
 package com.v2nox.app
 
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,13 +8,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.v2nox.app.ui.theme.SolaceExpressiveTheme
@@ -38,18 +35,20 @@ class DashboardTest {
                         modifier = Modifier.size(320.dp, 556.dp),
                         bottomBar = { FloatingNavigationDock(MainDestination.Home, {}, Modifier.testTag("dock")) },
                     ) { padding ->
-                        Dashboard(
-                            state = MainUiState(vpnState = VpnState.CONNECTED, activeConfig = server),
-                            onToggle = {},
-                            onServers = { error("Refresh must not open the profile list") },
-                            onPing = {},
-                            onRefreshActive = { refreshed = true },
-                            onQuickSelect = {},
-                            onToggleRussiaRouting = {},
-                            onOpenLogs = {},
-                            onDismissError = {},
-                            modifier = Modifier.fillMaxSize().padding(padding),
-                        )
+                        DockContent(padding) { modifier ->
+                            Dashboard(
+                                state = MainUiState(vpnState = VpnState.CONNECTED, activeConfig = server),
+                                onToggle = {},
+                                onServers = { error("Refresh must not open the profile list") },
+                                onPing = {},
+                                onRefreshActive = { refreshed = true },
+                                onQuickSelect = {},
+                                onToggleRussiaRouting = {},
+                                onOpenLogs = {},
+                                onDismissError = {},
+                                modifier = modifier,
+                            )
+                        }
                     }
                 }
             }
@@ -58,11 +57,13 @@ class DashboardTest {
             compose.onNodeWithText(label).assertDoesNotExist()
             compose.onNodeWithContentDescription(label).assertIsDisplayed()
         }
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Сайты России"))
+        val list = compose.onNode(hasScrollToIndexAction())
+        val dock = compose.onNodeWithTag("dock").fetchSemanticsNode()
+        assertTrue(list.fetchSemanticsNode().boundsInRoot.bottom >= dock.boundsInRoot.bottom)
+        list.performScrollToIndex(2)
         compose.onNodeWithContentDescription("Обновить конфигурацию").performClick()
         assertTrue(refreshed)
         val row = compose.onNodeWithText("Сайты России").assertIsDisplayed().fetchSemanticsNode()
-        val dock = compose.onNodeWithTag("dock").fetchSemanticsNode()
         assertTrue(row.boundsInRoot.bottom <= dock.boundsInRoot.top)
     }
 }
