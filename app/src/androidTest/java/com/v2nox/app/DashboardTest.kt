@@ -54,8 +54,7 @@ class DashboardTest {
                 }
             }
         }
-        compose.onNodeWithText("Главная").assertIsDisplayed()
-        for (label in listOf("Профили", "Настройки")) {
+        for (label in listOf("Главная", "Профили", "Настройки")) {
             compose.onNodeWithText(label).assertDoesNotExist()
             compose.onNodeWithContentDescription(label).assertIsDisplayed()
         }
