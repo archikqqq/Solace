@@ -57,26 +57,27 @@ const power = document.querySelector('#demo-power');
 const status = document.querySelector('#demo-status');
 const title = document.querySelector('#demo-title');
 const hint = document.querySelector('#demo-hint');
-const wave = document.querySelector('#demo-wave');
 const ping = document.querySelector('#demo-ping');
 const speed = document.querySelector('#demo-speed');
 
 const states = {
   disconnected: ['Отключено', 'Подключить VPN', 'Нажмите кнопку питания'],
-  connecting: ['Подключение…', 'Создаём защищённое соединение', 'Это займёт немного времени'],
-  connected: ['Защищено', 'Вы под защитой', 'Нажмите, чтобы отключить VPN'],
+  connecting: ['Подключение…', 'Подключаем VPN', 'Нажмите, чтобы отменить'],
+  connected: ['Подключено', 'VPN подключён', 'Нажмите, чтобы отключить VPN'],
   stopping: ['Отключение…', 'Завершаем соединение', 'Это займёт немного времени'],
 };
 
 function renderState(state) {
-  const busy = state === 'connecting' || state === 'stopping';
   phone.dataset.state = state;
   [status.textContent, title.textContent, hint.textContent] = states[state];
-  power.setAttribute('aria-disabled', String(busy));
-  power.setAttribute('aria-label', state === 'connected' || state === 'stopping'
-    ? 'Отключить VPN в демо'
-    : 'Подключить VPN в демо');
-  wave.hidden = !busy;
+  power.setAttribute('aria-disabled', String(state === 'stopping'));
+  const action = {
+    disconnected: 'Подключить VPN в демо',
+    connecting: 'Отменить подключение',
+    connected: 'Отключить VPN в демо',
+    stopping: 'Отключение VPN',
+  };
+  power.setAttribute('aria-label', action[state]);
 }
 
 function updateTelemetry() {
@@ -85,16 +86,20 @@ function updateTelemetry() {
 }
 
 let telemetryTimer;
+let connectionTimer;
 power.disabled = false;
 power.addEventListener('click', () => {
   const state = phone.dataset.state;
   if (state === 'disconnected') {
     renderState('connecting');
-    window.setTimeout(() => {
+    connectionTimer = window.setTimeout(() => {
       renderState('connected');
       updateTelemetry();
       telemetryTimer = window.setInterval(updateTelemetry, 1250);
     }, 1350);
+  } else if (state === 'connecting') {
+    window.clearTimeout(connectionTimer);
+    renderState('disconnected');
   } else if (state === 'connected') {
     renderState('stopping');
     window.clearInterval(telemetryTimer);

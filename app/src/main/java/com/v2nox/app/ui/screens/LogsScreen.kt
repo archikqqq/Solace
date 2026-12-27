@@ -1,20 +1,15 @@
 package com.v2nox.app.ui.screens
 
-import com.v2nox.app.ui.components.scrollBlurSource
-import com.v2nox.app.ui.components.glassOverlay
-import com.v2nox.app.FloatingDockContentPadding
-import com.v2nox.app.LocalDockHeight
-import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,36 +17,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -60,14 +48,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2nox.app.ExpressiveButtonGroup
+import com.v2nox.app.FloatingDockContentPadding
+import com.v2nox.app.LocalDockHeight
 import com.v2nox.app.SolaceLogBuffer
 import com.v2nox.app.ui.components.SolaceEmptyState
 import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
-import com.v2nox.app.ui.designsystem.tokens.LocalSolaceExtendedColors
+import com.v2nox.app.ui.components.scrollBlurSource
+import com.v2nox.app.ui.components.segmentedItemShape
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -93,12 +86,8 @@ internal fun LogsScreen(
         }
     }
 
-    val listState = rememberLazyListState()
-    LaunchedEffect(filtered.size) {
-        if (filtered.isNotEmpty()) {
-            listState.animateScrollToItem(filtered.lastIndex)
-        }
-    }
+    var menu by remember { mutableStateOf(false) }
+    val time = remember { DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()) }
 
     Box(modifier.fillMaxSize()) {
         Column(
@@ -108,7 +97,35 @@ internal fun LogsScreen(
         ) {
             SolaceMediumFlexibleTopAppBar(
                 title = "Журнал работы",
-                subtitle = "Записей: ${filtered.size}",
+                actions = {
+                    Box {
+                        FilledTonalIconButton(enabled = allEntries.isNotEmpty(), onClick = { menu = true }) {
+                            Icon(Icons.Rounded.MoreVert, "Действия с журналом")
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("Копировать журнал") }, onClick = {
+                                menu = false
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cm.setPrimaryClip(ClipData.newPlainText("Solace Logs", SolaceLogBuffer.dumpText()))
+                                scope.launch { snackbar.showSnackbar("Журнал скопирован") }
+                            })
+                            DropdownMenuItem(text = { Text("Поделиться журналом") }, onClick = {
+                                menu = false
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_SUBJECT, "Solace VPN Logs")
+                                    putExtra(Intent.EXTRA_TEXT, SolaceLogBuffer.dumpText())
+                                }
+                                context.startActivity(Intent.createChooser(share, "Поделиться журналом"))
+                            })
+                            DropdownMenuItem(text = { Text("Очистить журнал", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                menu = false
+                                SolaceLogBuffer.clear()
+                                scope.launch { snackbar.showSnackbar("Журнал очищен") }
+                            })
+                        }
+                    }
+                },
                 onBack = onBack,
                 scrollBehavior = scrollBehavior,
             )
@@ -117,31 +134,11 @@ internal fun LogsScreen(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                ButtonGroup(
-                    overflowIndicator = {},
+                ExpressiveButtonGroup(
+                    options = listOf("Все", "Ошибки", "Xray"),
+                    selectedIndex = filterMode, onSelect = { filterMode = it },
                     modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(bottom = 10.dp),
-                ) {
-                    toggleableItem(
-                        checked = filterMode == 0,
-                        label = "Все",
-                        onCheckedChange = { if (it) filterMode = 0 },
-                        weight = 1f,
-                    )
-                    toggleableItem(
-                        checked = filterMode == 1,
-                        label = "Ошибки",
-                        onCheckedChange = { if (it) filterMode = 1 },
-                        icon = { Icon(Icons.Rounded.ErrorOutline, null, Modifier.size(18.dp)) },
-                        weight = 1f,
-                    )
-                    toggleableItem(
-                        checked = filterMode == 2,
-                        label = "Xray",
-                        onCheckedChange = { if (it) filterMode = 2 },
-                        icon = { Icon(Icons.Rounded.Terminal, null, Modifier.size(18.dp)) },
-                        weight = 1f,
-                    )
-                }
+                )
             }
 
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -156,38 +153,43 @@ internal fun LogsScreen(
                         modifier = Modifier.align(Alignment.Center).padding(bottom = LocalDockHeight.current),
                     )
                 } else {
-                    Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        modifier = Modifier
-                            .widthIn(max = 520.dp)
-                            .fillMaxSize()
-                            .align(Alignment.TopCenter),
-                    ) {
-                        val ext = LocalSolaceExtendedColors.current
-                        SelectionContainer {
-                            LazyColumn(
-                                state = listState,
-                                modifier = Modifier.fillMaxSize().navigationBarsPadding().scrollBlurSource(),
-                                contentPadding = PaddingValues(
-                                    start = 14.dp, end = 14.dp, top = 14.dp,
-                                    bottom = FloatingDockContentPadding + 86.dp,
-                                ),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                items(filtered) { entry ->
-                                    val color = when {
-                                        entry.level == "ERROR" -> ext.error.content
-                                        entry.source.startsWith("Xray") -> MaterialTheme.colorScheme.primary
-                                        else -> MaterialTheme.colorScheme.onSurface
+                    val colors = MaterialTheme.colorScheme
+                    SelectionContainer(Modifier.widthIn(max = 520.dp).align(Alignment.TopCenter)) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize().navigationBarsPadding().scrollBlurSource(),
+                            contentPadding = PaddingValues(bottom = FloatingDockContentPadding),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            item {
+                                Text("Записей: ${filtered.size}", Modifier.padding(8.dp), color = colors.primary,
+                                    style = MaterialTheme.typography.titleSmall)
+                            }
+                            itemsIndexed(filtered.asReversed()) { index, entry ->
+                                val error = entry.level.equals("ERROR", ignoreCase = true)
+                                val accent = when {
+                                    error -> colors.onErrorContainer
+                                    entry.source.startsWith("Xray") -> colors.primary
+                                    else -> colors.tertiary
+                                }
+                                Column(
+                                    Modifier.fillMaxWidth().background(
+                                        if (error) colors.errorContainer else colors.surfaceContainer,
+                                        segmentedItemShape(index, filtered.size),
+                                    ).padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(8.dp).background(accent, CircleShape))
+                                        Text(if (error) "Ошибка · ${entry.source}" else if (entry.level == "INFO") entry.source else "${entry.level} · ${entry.source}",
+                                            Modifier.weight(1f).padding(start = 8.dp), color = accent,
+                                            style = MaterialTheme.typography.labelLarge)
+                                        Text(time.format(Instant.ofEpochMilli(entry.timestampMs)),
+                                            color = if (error) accent else colors.onSurfaceVariant,
+                                            style = MaterialTheme.typography.bodySmall)
                                     }
-                                    Text(
-                                        text = entry.formatLine(),
-                                        color = color,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                        lineHeight = 17.sp,
-                                    )
+                                    Text(entry.message, Modifier.padding(start = 16.dp),
+                                        color = if (error) accent else colors.onSurface,
+                                        style = MaterialTheme.typography.bodyLarge)
                                 }
                             }
                         }
@@ -196,64 +198,9 @@ internal fun LogsScreen(
             }
         }
 
-        // M3E FloatingToolbar for copy / share / clear
-        HorizontalFloatingToolbar(
-            expanded = true,
-            shape = CircleShape,
-            colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                toolbarContainerColor = Color.Transparent,
-            ),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = FloatingDockContentPadding)
-                .glassOverlay(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = {
-                        val text = SolaceLogBuffer.dumpText()
-                        if (text.isNotEmpty()) {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("Solace Logs", text))
-                            scope.launch { snackbar.showSnackbar("Журнал скопирован") }
-                        }
-                    },
-                    enabled = allEntries.isNotEmpty(),
-                ) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Копировать журнал")
-                }
-                IconButton(
-                    onClick = {
-                        val text = SolaceLogBuffer.dumpText()
-                        if (text.isNotEmpty()) {
-                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Solace VPN Logs")
-                                putExtra(Intent.EXTRA_TEXT, text)
-                            }
-                            context.startActivity(Intent.createChooser(shareIntent, "Поделиться журналом"))
-                        }
-                    },
-                    enabled = allEntries.isNotEmpty(),
-                ) {
-                    Icon(Icons.Rounded.Share, contentDescription = "Поделиться журналом")
-                }
-                IconButton(
-                    onClick = {
-                        SolaceLogBuffer.clear()
-                        scope.launch { snackbar.showSnackbar("Журнал очищен") }
-                    },
-                    enabled = allEntries.isNotEmpty(),
-                ) {
-                    Icon(Icons.Rounded.DeleteSweep, contentDescription = "Очистить журнал")
-                }
-            }
-        }
-
         SnackbarHost(
             hostState = snackbar,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingDockContentPadding + 84.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = FloatingDockContentPadding),
         )
     }
 }

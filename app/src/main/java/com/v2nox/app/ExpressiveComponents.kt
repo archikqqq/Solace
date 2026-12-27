@@ -206,7 +206,7 @@ fun ExpressiveButtonGroup(
     val cs = MaterialTheme.colorScheme
 
     Row(
-        modifier = modifier.height(56.dp),
+        modifier = modifier.height(52.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         options.forEachIndexed { index, label ->
@@ -220,17 +220,17 @@ fun ExpressiveButtonGroup(
                 label = "groupScale$index"
             )
             val bg by animateColorAsState(
-                targetValue = if (selected) cs.surfaceContainerHigh else cs.surfaceContainer,
+                targetValue = if (selected) cs.primary else cs.surfaceContainerHigh,
                 animationSpec = SolaceExpressiveMotion.color,
                 label = "groupBg$index"
             )
             val fg by animateColorAsState(
-                targetValue = if (selected) cs.primary else cs.onSurface,
+                targetValue = if (selected) cs.onPrimary else cs.onSurface,
                 animationSpec = SolaceExpressiveMotion.color,
                 label = "groupFg$index"
             )
 
-            val shape = horizontalSegmentedItemShape(index, options.size)
+            val shape = RoundedCornerShape(if (selected) 28.dp else 12.dp)
 
             Box(
                 modifier = Modifier
@@ -255,8 +255,8 @@ fun ExpressiveButtonGroup(
                     text = label,
                     style = typography.labelLarge,
                     color = fg,
-                    maxLines = 1,
-                    softWrap = false,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }

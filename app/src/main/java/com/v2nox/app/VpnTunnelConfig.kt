@@ -7,10 +7,26 @@ import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.security.SecureRandom
 
-// An empty Android allowlist routes every app, including the VPN itself.
-internal fun applyAllowedApps(packages: Collection<String>, self: String, add: (String) -> Boolean) {
-    val added = packages.count { it != self && add(it) }
-    check(added > 0) { "Выберите хотя бы одно установленное приложение для VPN" }
+internal enum class SplitMode { OFF, EXCLUDE, ONLY }
+
+internal data class SplitPolicy(val mode: SplitMode, val packages: Set<String>) {
+    val valid: Boolean get() = mode != SplitMode.ONLY || packages.isNotEmpty()
+
+    fun applyTo(self: String, add: (String, Boolean) -> Boolean): SplitPolicy {
+        // Native Xray sockets and DNS must stay outside the TUN.
+        if (mode != SplitMode.ONLY) check(add(self, false)) { "Не удалось исключить Solace из VPN" }
+        val applied = packages.filterTo(mutableSetOf()) { it != self && add(it, mode == SplitMode.ONLY) }
+        // Android interprets an empty allowlist as routing all applications.
+        return copy(packages = applied).also {
+            check(it.valid) { "Выберите хотя бы одно установленное приложение для VPN" }
+        }
+    }
+}
+
+internal fun AppearanceSettings.splitPolicy(available: Set<String> = splitTunnelApps): SplitPolicy {
+    if (!splitTunnelEnabled) return SplitPolicy(SplitMode.OFF, emptySet())
+    val mode = if (splitTunnelBypassMode) SplitMode.EXCLUDE else SplitMode.ONLY
+    return SplitPolicy(mode, splitTunnelApps.intersect(available))
 }
 
 internal class VpnTunnelConfig private constructor(

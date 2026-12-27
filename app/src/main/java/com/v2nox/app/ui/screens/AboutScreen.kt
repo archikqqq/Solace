@@ -1,5 +1,4 @@
 package com.v2nox.app.ui.screens
-import com.v2nox.app.FloatingDockContentPadding
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -41,10 +40,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.v2nox.app.FloatingDockContentPadding
 import com.v2nox.app.R
 import com.v2nox.app.ui.components.SegmentedColumn
 import com.v2nox.app.ui.components.SegmentedListItem
-import com.v2nox.app.ui.components.SegmentedSectionHeader
 import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -55,11 +54,10 @@ internal fun AboutScreen(
 ) {
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val versionName = remember(context) {
-        runCatching {
-            @Suppress("DEPRECATION")
-            context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.1.1"
+    val version = remember(context) {
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        "Версия ${info.versionName} · Сборка ${info.longVersionCode}"
     }
     var showNotices by remember { mutableStateOf(false) }
     val noticesText = remember(context) {
@@ -75,7 +73,6 @@ internal fun AboutScreen(
     ) {
         SolaceMediumFlexibleTopAppBar(
             title = "О приложении",
-            subtitle = "Solace VPN · v$versionName",
             onBack = onBack,
             scrollBehavior = scrollBehavior,
         )
@@ -94,40 +91,39 @@ internal fun AboutScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Surface(
-                    shape = MaterialShapes.Flower.toShape(),
+                    shape = MaterialShapes.Cookie9Sided.toShape(),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(96.dp),
+                    modifier = Modifier.size(192.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Image(
                             painter = painterResource(R.drawable.solace_icon),
                             contentDescription = "Solace",
-                            modifier = Modifier.size(48.dp),
+                            modifier = Modifier.size(128.dp),
                         )
                     }
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("Solace", style = MaterialTheme.typography.headlineMediumEmphasized)
+                    Text("Solace", style = MaterialTheme.typography.displaySmallEmphasized)
                     Text(
-                        "Версия $versionName · Material 3 Expressive",
+                        version,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                SegmentedSectionHeader("Архитектура ядра")
                 SegmentedColumn {
                     SegmentedListItem(
-                        headline = "Xray Core (libXray)",
-                        supportingText = "VLESS, Reality, VMess, Trojan, Shadowsocks, WireGuard, Hysteria2",
+                        headline = "Xray Core",
+                        supportingText = "libXray",
                         index = 0,
                         count = 3,
                         leadingContent = { Icon(Icons.Rounded.Memory, null) },
                     )
                     SegmentedListItem(
                         headline = "hev-socks5-tunnel",
-                        supportingText = "Высокопроизводительный TUN-мост для Android VpnService",
+                        supportingText = "2.20.0",
                         index = 1,
                         count = 3,
                         leadingContent = { Icon(Icons.Rounded.Code, null) },

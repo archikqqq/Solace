@@ -12,11 +12,41 @@ class VpnTunnelConfigTest {
     @org.junit.Test
     fun allowlistRequiresAnInstalledAppOtherThanTheVpn() {
         org.junit.Assert.assertThrows(IllegalStateException::class.java) {
-            applyAllowedApps(listOf("self", "removed"), "self") { it != "removed" }
+            SplitPolicy(SplitMode.ONLY, setOf("self", "removed")).applyTo("self") { pkg, _ -> pkg != "removed" }
         }
         val added = mutableListOf<String>()
-        applyAllowedApps(listOf("self", "one", "two"), "self", added::add)
+        SplitPolicy(SplitMode.ONLY, setOf("self", "one", "two")).applyTo("self") { pkg, allow ->
+            assertTrue(allow)
+            added.add(pkg)
+        }
         org.junit.Assert.assertEquals(listOf("one", "two"), added)
+    }
+
+    @Test
+    fun bypassSkipsMissingAppsAndAlwaysExcludesSolace() {
+        val settings = AppearanceSettings(splitTunnelEnabled = true, splitTunnelApps = setOf("self", "one", "removed"))
+        val calls = mutableListOf<String>()
+        val applied = settings.splitPolicy().applyTo("self") { pkg, allowed ->
+            assertFalse(allowed)
+            calls.add(pkg)
+            pkg != "removed"
+        }
+        assertEquals(listOf("self", "one", "removed"), calls)
+        assertEquals(SplitPolicy(SplitMode.EXCLUDE, setOf("one")), applied)
+        assertEquals(settings.splitPolicy(setOf("one")), applied)
+    }
+
+    @Test
+    fun disabledSplitIgnoresSavedSelectionsAndOnlyExcludesSolace() {
+        val settings = AppearanceSettings(splitTunnelBypassMode = false, splitTunnelApps = setOf("one"))
+        val excluded = mutableListOf<String>()
+        val applied = settings.splitPolicy().applyTo("self") { pkg, allowed ->
+            assertFalse(allowed)
+            excluded.add(pkg)
+        }
+        assertEquals(listOf("self"), excluded)
+        assertEquals(SplitPolicy(SplitMode.OFF, emptySet()), applied)
+        assertFalse(settings.copy(splitTunnelEnabled = true).splitPolicy(emptySet()).valid)
     }
 
     private val profile = ServerConfig("id", "JSON", "example.com", 443, outboundJson = """

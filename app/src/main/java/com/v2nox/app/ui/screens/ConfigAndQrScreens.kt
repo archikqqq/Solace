@@ -1,8 +1,6 @@
 package com.v2nox.app.ui.screens
-import com.v2nox.app.FloatingDockContentPadding
 
 import android.Manifest
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -46,7 +44,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Image
@@ -55,18 +52,21 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,11 +79,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -94,11 +101,12 @@ import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
+import com.v2nox.app.FloatingDockContentPadding
 import com.v2nox.app.RawConfigParser
 import com.v2nox.app.ServerConfig
 import com.v2nox.app.ServerLinkParser
+import com.v2nox.app.copyProfile
 import com.v2nox.app.isSubscriptionUrl
-import com.v2nox.app.ui.components.SolaceEmptyState
 import com.v2nox.app.ui.components.SolaceErrorBanner
 import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
 import kotlinx.coroutines.Dispatchers
@@ -133,7 +141,6 @@ internal fun ConfigEditorScreen(
         ) {
             SolaceMediumFlexibleTopAppBar(
                 title = "Редактор профиля",
-                subtitle = config.protocol.uppercase(),
                 onBack = onBack,
                 scrollBehavior = scrollBehavior,
             )
@@ -144,44 +151,45 @@ internal fun ConfigEditorScreen(
                     .navigationBarsPadding()
                     .imePadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = FloatingDockContentPadding),
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = FloatingDockContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Column(
                     modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Surface(
+                    val fieldColors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    )
+                    TextField(
+                        value = name,
+                        onValueChange = { name = it; error = null },
+                        label = { Text("Название профиля") },
+                        singleLine = true,
                         shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        colors = fieldColors,
                         modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = name,
-                                onValueChange = { name = it; error = null },
-                                label = { Text("Название профиля") },
-                                singleLine = true,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            OutlinedTextField(
-                                value = payload,
-                                onValueChange = { payload = it; error = null },
-                                label = { Text(if (isRawJsonMode) "JSON-конфигурация" else "Ссылка подключения") },
-                                minLines = 5,
-                                maxLines = 12,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                isError = error != null,
-                                supportingText = { error?.let { Text(it) } },
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
+                    )
+                    TextField(
+                        value = payload,
+                        onValueChange = { payload = it; error = null },
+                        label = { Text(if (isRawJsonMode) "JSON-конфигурация" else "Ссылка ${config.protocol.uppercase()}") },
+                        minLines = 8, maxLines = 12,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        isError = error != null,
+                        shape = RoundedCornerShape(20.dp),
+                        colors = fieldColors,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Text(
+                        "Конфигурация содержит данные доступа. Копируйте её только на свои устройства.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -189,8 +197,7 @@ internal fun ConfigEditorScreen(
                     ) {
                         FilledTonalButton(
                             onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("Solace Config", payload))
+                                context.copyProfile("Solace Config", payload)
                                 scope.launch { snackbar.showSnackbar("Конфигурация скопирована") }
                             },
                             modifier = Modifier.weight(1f).height(52.dp),
@@ -318,8 +325,7 @@ internal fun QrDisplayScreen(
     Box(modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
             SolaceMediumFlexibleTopAppBar(
-                title = config.name,
-                subtitle = "${config.protocol} · ${config.address}:${config.port}",
+                title = "QR-код профиля",
                 onBack = onBack,
             )
 
@@ -328,24 +334,26 @@ internal fun QrDisplayScreen(
                     .fillMaxSize()
                     .navigationBarsPadding()
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = FloatingDockContentPadding),
+                    .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = FloatingDockContentPadding),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = Color.Transparent,
                     modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(24.dp),
+                        modifier = Modifier.padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        Text(config.name, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+                        Text("${config.protocol} · ${config.address}:${config.port}",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         if (qrBitmap != null) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
+                                    .widthIn(max = 280.dp).fillMaxWidth()
                                     .aspectRatio(1f)
                                     .clip(RoundedCornerShape(20.dp))
                                     .background(Color.White)
@@ -354,13 +362,19 @@ internal fun QrDisplayScreen(
                             ) {
                                 Image(
                                     bitmap = qrBitmap!!.asImageBitmap(),
+                                    filterQuality = FilterQuality.None,
                                     contentDescription = "QR-код профиля ${config.name}",
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
+                            Text("Код даёт доступ к серверу.", style = MaterialTheme.typography.titleMediumEmphasized)
+                            Text("Показывайте его только тем, кому доверяете.", textAlign = TextAlign.Center,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         } else if (qrError != null) {
                             Icon(Icons.Rounded.QrCode2, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(qrError!!, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            CircularProgressIndicator()
                         }
 
                         Row(
@@ -369,8 +383,7 @@ internal fun QrDisplayScreen(
                         ) {
                             FilledTonalButton(
                                 onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText(config.name, shareContent))
+                                    context.copyProfile(config.name, shareContent)
                                     scope.launch { snackbar.showSnackbar("Скопировано в буфер обмена") }
                                 },
                                 modifier = Modifier.weight(1f).height(50.dp),
@@ -447,16 +460,9 @@ internal fun QrScannerScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasCameraPermission) {
-            permissionLauncher.launch(Manifest.permission.CAMERA)
-        }
-    }
-
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().padding(bottom = FloatingDockContentPadding)) {
         SolaceMediumFlexibleTopAppBar(
             title = "Сканер QR",
-            subtitle = "Наведите камеру на QR-код сервера или подписки",
             onBack = onBack,
         )
 
@@ -496,26 +502,48 @@ internal fun QrScannerScreen(
                             onCameraError = { scanError = it },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        // Subtle tonal targeting guide
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = Color.Transparent,
-                            modifier = Modifier
-                                .size(220.dp)
-                                .align(Alignment.Center),
-                        ) {}
+                        val guide = MaterialTheme.colorScheme.primary
+                        Box(Modifier.align(Alignment.Center).size(252.dp).drawWithCache {
+                            val edge = size.minDimension * .4f
+                            val x = size.width / 2 - edge
+                            val y = size.height / 2 - edge
+                            val r = edge * .16f
+                            val corner = Path().apply {
+                                moveTo(x, y + 2 * r)
+                                lineTo(x, y + r)
+                                quadraticTo(x, y, x + r, y)
+                                lineTo(x + 2 * r, y)
+                            }
+                            onDrawBehind {
+                                repeat(4) { i ->
+                                    rotate(i * 90f) {
+                                        drawPath(corner, Color.Black.copy(alpha = .4f), style = Stroke(8.dp.toPx(), cap = StrokeCap.Round))
+                                        drawPath(corner, guide, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round))
+                                    }
+                                }
+                            }
+                        })
                     }
                 }
+                Text("Наведите камеру на QR-код", style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             } else {
-                SolaceEmptyState(
-                    icon = Icons.Rounded.QrCodeScanner,
-                    shapePolygon = MaterialShapes.Cookie9Sided,
-                    title = "Доступ к камере",
-                    description = "Разрешите доступ к камере для сканирования или выберите картинку с QR-кодом из галереи.",
-                    primaryActionLabel = "Разрешить камеру",
-                    onPrimaryAction = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                    modifier = Modifier.weight(1f),
-                )
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
+                ) {
+                    Box(Modifier.size(168.dp).background(MaterialTheme.colorScheme.primaryContainer, MaterialShapes.Cookie9Sided.toShape()),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.QrCodeScanner, null, Modifier.size(74.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+                    Text("Доступ к камере", style = MaterialTheme.typography.headlineSmallEmphasized)
+                    Text("Камера нужна для сканирования QR-кода сервера или подписки.",
+                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Button(onClick = { scanError = null; permissionLauncher.launch(Manifest.permission.CAMERA) },
+                        modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth().height(52.dp)) {
+                        Text("Разрешить доступ")
+                    }
+                }
             }
 
             Row(
@@ -532,7 +560,7 @@ internal fun QrScannerScreen(
                     Spacer(Modifier.width(6.dp))
                     Text("Из галереи")
                 }
-                Button(
+                FilledTonalButton(
                     onClick = {
                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         val text = cm.primaryClip?.let { clip ->

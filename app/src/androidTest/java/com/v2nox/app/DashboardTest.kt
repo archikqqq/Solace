@@ -25,6 +25,20 @@ class DashboardTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
+    fun dockShowsAllThreeLabelsAndSwitchesTabs() {
+        var selected = MainDestination.Home
+        compose.setContent {
+            SolaceExpressiveTheme {
+                FloatingNavigationDock(MainDestination.Home, { selected = it }, Modifier.size(392.dp, 156.dp))
+            }
+        }
+        for (tab in listOf(MainDestination.Home, MainDestination.Servers, MainDestination.Settings)) {
+            compose.onNodeWithText(tab.label).assertIsDisplayed().performClick()
+            compose.runOnIdle { org.junit.Assert.assertEquals(tab, selected) }
+        }
+    }
+
+    @Test
     fun largeTextKeepsNavigationAndServerActionsReachable() {
         val server = ServerConfig("1", "Нидерланды", "ams.example.org", 443)
         var refreshed = false

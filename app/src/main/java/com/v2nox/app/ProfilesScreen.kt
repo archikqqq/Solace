@@ -1,13 +1,7 @@
 package com.v2nox.app
-import com.v2nox.app.ui.components.scrollBlurSource
-import com.v2nox.app.ui.components.GlassAlertDialog
-import com.v2nox.app.ui.components.frostedSurface
-import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.material.icons.automirrored.rounded.Sort
 
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -35,33 +29,24 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddLink
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.UploadFile
-import com.v2nox.app.ui.components.glassOverlay
-import com.v2nox.app.ui.components.LocalSolaceHaze
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -72,14 +57,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SplitButtonDefaults
-import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -88,34 +70,36 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import com.v2nox.app.ui.components.GlassAlertDialog
+import com.v2nox.app.ui.components.LocalSolaceHaze
 import com.v2nox.app.ui.components.SegmentedSectionHeader
 import com.v2nox.app.ui.components.SolaceEmptyState
 import com.v2nox.app.ui.components.SolaceErrorBanner
 import com.v2nox.app.ui.components.SolaceLoadingState
-import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
+import com.v2nox.app.ui.components.SolaceRootBar
 import com.v2nox.app.ui.components.SolaceSearchField
+import com.v2nox.app.ui.components.glassOverlay
+import com.v2nox.app.ui.components.scrollBlurSource
 import com.v2nox.app.ui.components.segmentedItemShape
 import com.v2nox.app.ui.theme.SolaceMotion
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -138,10 +122,8 @@ internal fun ProfilesScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     var showImport by rememberSaveable { mutableStateOf(false) }
-    var importSubscriptionDefault by rememberSaveable { mutableStateOf(false) }
-    var fabMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var sourceFilter by rememberSaveable { mutableStateOf(0) }
     var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
     var deleteSubscriptionId by rememberSaveable { mutableStateOf<String?>(null) }
     var editId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -151,7 +133,6 @@ internal fun ProfilesScreen(
     val snackbar = remember { SnackbarHostState() }
     var transientMessage by remember { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = fabMenuExpanded) { fabMenuExpanded = false }
 
     val fromClipboard: () -> Unit = {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -197,7 +178,7 @@ internal fun ProfilesScreen(
         state.savedConfigs.map { it.protocol.uppercase() }.distinct().sorted()
     }
 
-    val filteredConfigs by remember(state.savedConfigs, searchQuery, sortByLatency, selectedProtocolFilter, state.pingResults) {
+    val filteredConfigs by remember(state.savedConfigs, searchQuery, sourceFilter, sortByLatency, selectedProtocolFilter, state.pingResults) {
         derivedStateOf {
             state.savedConfigs
                 .asSequence()
@@ -209,7 +190,12 @@ internal fun ProfilesScreen(
                         config.name.contains(q, ignoreCase = true) ||
                         config.address.contains(q, ignoreCase = true) ||
                         config.protocol.contains(q, ignoreCase = true)
-                    matchesProto && matchesQuery
+                    val matchesSource = when (sourceFilter) {
+                        1 -> config.subscriptionId != null
+                        2 -> config.subscriptionId == null
+                        else -> true
+                    }
+                    matchesProto && matchesQuery && matchesSource
                 }
                 .let { seq ->
                     if (sortByLatency) {
@@ -227,72 +213,48 @@ internal fun ProfilesScreen(
         }
     }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-
     Box(modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-        ) {
-            SolaceMediumFlexibleTopAppBar(
-                title = "Серверы",
-                subtitle = "${state.savedConfigs.size} профилей · ${state.subscriptions.size} подписок",
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    if (state.subscriptions.isNotEmpty()) {
-                        var splitMenuExpanded by remember { mutableStateOf(false) }
-                        Box(Modifier.padding(end = 8.dp)) {
-                            SplitButtonLayout(
-                                leadingButton = {
-                                    SplitButtonDefaults.TonalLeadingButton(
-                                        onClick = onRefreshAllSubscriptions,
-                                        enabled = !state.isRefreshingAll && state.refreshingSubscriptionId == null,
-                                    ) {
-                                        if (state.isRefreshingAll) {
-                                            CircularWavyProgressIndicator(Modifier.size(18.dp))
-                                        } else {
-                                            Icon(Icons.Rounded.Refresh, contentDescription = null, Modifier.size(18.dp))
-                                        }
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Обновить")
-                                    }
-                                },
-                                trailingButton = {
-                                    SplitButtonDefaults.TonalTrailingButton(
-                                        checked = splitMenuExpanded,
-                                        onCheckedChange = { splitMenuExpanded = it },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                                            contentDescription = "Дополнительные действия",
-                                            modifier = Modifier.graphicsLayer {
-                                                rotationZ = if (splitMenuExpanded) 180f else 0f
-                                            },
-                                        )
-                                    }
-                                },
+        Column(Modifier.fillMaxSize()) {
+            SolaceRootBar("Профили") {
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    FilledTonalIconButton(onClick = { expanded = true }) {
+                        Icon(Icons.Rounded.MoreVert, "Действия с профилями")
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        if (state.subscriptions.isNotEmpty()) DropdownMenuItem(
+                            text = { Text("Обновить подписки") },
+                            enabled = !state.isRefreshingAll && state.refreshingSubscriptionId == null,
+                            onClick = { expanded = false; onRefreshAllSubscriptions() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Пинг всех серверов") },
+                            enabled = state.savedConfigs.isNotEmpty() && state.pingingServerId == null,
+                            onClick = { expanded = false; onPingAll() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (sortByLatency) "Исходный порядок" else "Сортировать по пингу") },
+                            onClick = { expanded = false; sortByLatency = !sortByLatency },
+                        )
+                        if (availableProtocols.size > 1 || selectedProtocolFilter != null) {
+                            DropdownMenuItem(
+                                text = { Text("Все протоколы") },
+                                onClick = { expanded = false; selectedProtocolFilter = null },
                             )
-                            DropdownMenu(
-                                expanded = splitMenuExpanded,
-                                onDismissRequest = { splitMenuExpanded = false },
-                                shape = RoundedCornerShape(16.dp),
-                            ) {
+                            availableProtocols.forEach { protocol ->
                                 DropdownMenuItem(
-                                    text = { Text("Пинг всех серверов") },
-                                    leadingIcon = { Icon(Icons.Rounded.NetworkCheck, null) },
-                                    onClick = { splitMenuExpanded = false; onPingAll() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Импорт из буфера") },
-                                    leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
-                                    onClick = { splitMenuExpanded = false; fromClipboard() },
+                                    text = { Text("Только $protocol") },
+                                    onClick = { expanded = false; selectedProtocolFilter = protocol },
                                 )
                             }
                         }
+                        DropdownMenuItem(
+                            text = { Text("Импорт из буфера") },
+                            onClick = { expanded = false; fromClipboard() },
+                        )
                     }
-                },
-            )
+                }
+            }
 
             Box(Modifier.weight(1f)) {
                 when {
@@ -337,7 +299,6 @@ internal fun ProfilesScreen(
                                         onPrimaryAction = fromClipboard,
                                         secondaryActionLabel = "Ввести вручную",
                                         onSecondaryAction = {
-                                            importSubscriptionDefault = false
                                             showImport = true
                                         },
                                     )
@@ -351,55 +312,29 @@ internal fun ProfilesScreen(
                                             .padding(bottom = 12.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        if (state.savedConfigs.size > 2) {
-                                            SolaceSearchField(
-                                                query = searchQuery,
-                                                onQueryChange = { searchQuery = it },
-                                                placeholder = "Поиск серверов…",
-                                            )
-                                        }
-                                        ButtonGroup(
-                                            overflowIndicator = {},
+                                        SolaceSearchField(
+                                            query = searchQuery,
+                                            onQueryChange = { searchQuery = it },
+                                            placeholder = "Название или адрес",
+                                        )
+                                        ExpressiveButtonGroup(
+                                            options = listOf("Все", "Подписки", "Вручную"),
+                                            selectedIndex = sourceFilter,
+                                            onSelect = { sourceFilter = it },
                                             modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        if (sortByLatency || selectedProtocolFilter != null) TextButton(
+                                            onClick = { sortByLatency = false; selectedProtocolFilter = null },
                                         ) {
-                                            clickableItem(
-                                                onClick = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                    onPingAll()
-                                                },
-                                                label = if (state.pingingServerId != null) "Замер…" else "Пинг всех",
-                                                icon = { Icon(Icons.Rounded.NetworkCheck, null, Modifier.size(18.dp)) },
-                                                enabled = state.savedConfigs.isNotEmpty() && state.pingingServerId == null,
-                                                weight = 1f,
-                                            )
-                                            toggleableItem(
-                                                checked = sortByLatency,
-                                                label = "По пингу",
-                                                onCheckedChange = {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                    sortByLatency = it
-                                                },
-                                                icon = { Icon(Icons.AutoMirrored.Rounded.Sort, null, Modifier.size(18.dp)) },
-                                                weight = 1f,
-                                            )
-                                            if (availableProtocols.size > 1) {
-                                                clickableItem(
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                                        val idx = selectedProtocolFilter?.let { availableProtocols.indexOf(it) } ?: -1
-                                                        selectedProtocolFilter = availableProtocols.getOrNull(idx + 1)
-                                                    },
-                                                    label = selectedProtocolFilter ?: "Все",
-                                                    icon = { Icon(Icons.Rounded.FilterList, null, Modifier.size(18.dp)) },
-                                                    weight = 0.85f,
-                                                )
-                                            }
+                                            Text(listOfNotNull(selectedProtocolFilter, "По пингу".takeIf { sortByLatency })
+                                                .joinToString(" · ") + "  ×")
                                         }
                                     }
                                 }
 
-                                state.subscriptions.forEach { subscription ->
+                                if (sourceFilter != 2) state.subscriptions.forEach { subscription ->
                                     val configs = filteredConfigs.filter { it.subscriptionId == subscription.id }
+                                    if (configs.isEmpty() && (searchQuery.isNotBlank() || selectedProtocolFilter != null)) return@forEach
                                     item(key = "subscription:${subscription.id}") {
                                         SubscriptionHeader(
                                             subscription = subscription,
@@ -415,7 +350,7 @@ internal fun ProfilesScreen(
                                             config = config,
                                             index = index,
                                             count = configs.size,
-                                            selected = state.activeConfig?.identityKey == config.identityKey,
+                                            selected = state.activeConfig?.id == config.id,
                                             pingMs = state.pingResults[config.id],
                                             pinging = state.pingingServerId == config.id,
                                             onSelect = { onSelect(config) },
@@ -442,7 +377,7 @@ internal fun ProfilesScreen(
                                             config = config,
                                             index = index,
                                             count = manualConfigs.size,
-                                            selected = state.activeConfig?.identityKey == config.identityKey,
+                                            selected = state.activeConfig?.id == config.id,
                                             pingMs = state.pingResults[config.id],
                                             pinging = state.pingingServerId == config.id,
                                             onSelect = { onSelect(config) },
@@ -462,9 +397,10 @@ internal fun ProfilesScreen(
                                             icon = Icons.Rounded.FilterList,
                                             shapePolygon = MaterialShapes.Clover4Leaf,
                                             title = "Ничего не найдено",
-                                            description = "Попробуйте изменить поисковый запрос или сбросить фильтр протокола.",
+                                            description = "Измените запрос или сбросьте фильтры.",
                                             primaryActionLabel = "Сбросить фильтры",
                                             onPrimaryAction = {
+                                                sourceFilter = 0
                                                 searchQuery = ""
                                                 selectedProtocolFilter = null
                                             },
@@ -486,69 +422,21 @@ internal fun ProfilesScreen(
             }
         }
 
-        // M3 Expressive FloatingActionButtonMenu + ToggleFloatingActionButton above dock
-        FloatingActionButtonMenu(
-            expanded = fabMenuExpanded,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 16.dp, bottom = FloatingDockContentPadding),
-            button = {
-                ToggleFloatingActionButton(
-                    checked = fabMenuExpanded,
-                    onCheckedChange = {
-                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        fabMenuExpanded = it
-                    },
-                ) {
-                    val iconColor = ToggleFloatingActionButtonDefaults.iconColor()(checkedProgress)
-                    Icon(
-                        imageVector = if (checkedProgress > 0.5f) Icons.Rounded.Close else Icons.Rounded.Add,
-                        contentDescription = if (fabMenuExpanded) "Закрыть меню импорта" else "Добавить профиль",
-                        tint = iconColor,
-                    )
-                }
-            },
+        Button(
+            onClick = { showImport = true },
+            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding()
+                .padding(end = 20.dp, bottom = FloatingDockContentPadding).height(50.dp),
         ) {
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    onOpenQrScanner()
-                },
-                text = { Text("Сканировать QR") },
-                icon = { Icon(Icons.Rounded.QrCodeScanner, null) },
-            )
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    fromClipboard()
-                },
-                text = { Text("Из буфера обмена") },
-                icon = { Icon(Icons.Rounded.ContentPaste, null) },
-            )
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    importSubscriptionDefault = true
-                    showImport = true
-                },
-                text = { Text("Подписка по URL") },
-                icon = { Icon(Icons.Rounded.Link, null) },
-            )
-            FloatingActionButtonMenuItem(
-                onClick = {
-                    fabMenuExpanded = false
-                    filePicker.launch(arrayOf("*/*"))
-                },
-                text = { Text("Импорт файла") },
-                icon = { Icon(Icons.Rounded.UploadFile, null) },
-            )
+            Icon(Icons.Rounded.Add, null)
+            Spacer(Modifier.width(10.dp))
+            Text("Добавить")
         }
     }
 
     if (showImport) {
         ImportProfileSheet(
-            initialSubscriptionMode = importSubscriptionDefault,
+            onScan = { showImport = false; onOpenQrScanner() },
+            onFile = { showImport = false; filePicker.launch(arrayOf("*/*")) },
             onDismiss = { showImport = false },
             onImport = { onImport(it); showImport = false },
             onAddSubscription = { onAddSubscription(it); showImport = false },
@@ -620,13 +508,12 @@ private fun SubscriptionHeader(
         color = Color.Transparent,
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 14.dp, bottom = 6.dp)
-            .frostedSurface(segmentedItemShape(0, 1), cs.surfaceContainer),
+            .padding(top = 8.dp, bottom = 4.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(subscription.name, style = MaterialTheme.typography.titleMediumEmphasized)
+                    Text(subscription.name, style = MaterialTheme.typography.titleMediumEmphasized, color = cs.primary)
                     if (subscription.totalBytes > 0) {
                         val gb = 1024.0 * 1024 * 1024
                         val used = subscription.uploadBytes.toDouble() + subscription.downloadBytes.toDouble()
@@ -712,14 +599,15 @@ internal fun profileBadges(config: ServerConfig): List<String> {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImportProfileSheet(
-    initialSubscriptionMode: Boolean,
+    onScan: () -> Unit,
+    onFile: () -> Unit,
     onDismiss: () -> Unit,
     onImport: (String) -> Unit,
     onAddSubscription: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
-    var subscriptionMode by rememberSaveable { mutableStateOf(initialSubscriptionMode) }
+    var subscriptionMode by rememberSaveable { mutableStateOf(false) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val sheetState = rememberBottomSheetState(
@@ -744,21 +632,20 @@ private fun ImportProfileSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp),
         ) {
-            Icon(Icons.Rounded.AddLink, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
-            Text("Новый профиль", Modifier.padding(top = 12.dp, bottom = 12.dp), style = MaterialTheme.typography.headlineSmall)
+            Text("Новый профиль", Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.headlineMedium)
             ExpressiveButtonGroup(
                 options = listOf("Сервер", "Подписка по URL"),
                 selectedIndex = if (subscriptionMode) 1 else 0,
                 onSelect = { subscriptionMode = it == 1; error = null },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Text(
-                if (subscriptionMode) "Вставьте HTTP- или HTTPS-ссылку на подписку." else "Вставьте ссылку на сервер или JSON-конфигурацию.",
-                Modifier.padding(top = 10.dp, bottom = 16.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            OutlinedTextField(
+            Spacer(Modifier.height(16.dp))
+            TextField(
+                colors = TextFieldDefaults.colors(
+                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
                 value = text,
                 onValueChange = { text = it; error = null },
                 label = { Text(if (subscriptionMode) "URL подписки" else "Ссылка или JSON") },
@@ -770,7 +657,8 @@ private fun ImportProfileSheet(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(
+            Button(
+                modifier = Modifier.fillMaxWidth().height(52.dp),
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     val clip = clipboard.primaryClip
@@ -783,7 +671,22 @@ private fun ImportProfileSheet(
                 Text("Вставить из буфера")
             }
             Spacer(Modifier.height(8.dp))
-            ExpressiveActionButton(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(onClick = onScan, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.QrCodeScanner, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("QR-код")
+                }
+                FilledTonalButton(onClick = onFile, modifier = Modifier.weight(1f).height(50.dp)) {
+                    Icon(Icons.Rounded.UploadFile, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Файл")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            if (text.isBlank()) TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text("Отмена")
+            } else ExpressiveActionButton(
                 text = if (subscriptionMode) "Добавить подписку" else "Добавить профиль",
                 onClick = {
                     if (subscriptionMode) onAddSubscription(text.trim())

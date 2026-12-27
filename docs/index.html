@@ -89,16 +89,6 @@
                     <p id="demo-title">Подключить VPN</p>
                     <p id="demo-hint">Нажмите кнопку питания</p>
                   </div>
-                  <div class="wave-slot">
-                    <div class="wave" id="demo-wave" role="progressbar" aria-label="Изменение состояния VPN" hidden>
-                      <svg viewBox="0 0 200 16" aria-hidden="true">
-                        <path class="wave-track" d="M3 8h25m144 0h25"/>
-                        <svg x="36" width="128" height="16" viewBox="36 0 128 16">
-                          <path class="wave-line" d="M4 8q8-8 16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0t16 0"/>
-                        </svg>
-                      </svg>
-                    </div>
-                  </div>
                 </div>
                 <div class="server">
                   <p>Текущий сервер</p>
@@ -113,8 +103,8 @@
                 </div>
                 <div class="phone-dock" aria-hidden="true">
                   <span class="dock-current"><svg class="icon"><use href="#i-home"/></svg>Главная</span>
-                  <span><svg class="icon"><use href="#i-server"/></svg></span>
-                  <span><svg class="icon"><use href="#i-settings"/></svg></span>
+                  <span><svg class="icon"><use href="#i-server"/></svg>Профили</span>
+                  <span><svg class="icon"><use href="#i-settings"/></svg>Настройки</span>
                 </div>
               </div>
               <div class="gesture" aria-hidden="true"></div>
@@ -148,7 +138,7 @@
         <article class="tile routing">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-route"/></svg>
           <h3>Выбирайте маршрут</h3>
-          <p>Для профилей из ссылок можно отправлять трафик к российским сайтам и сервисам напрямую. Локальные адреса идут напрямую в обоих режимах.</p>
+          <p>Выберите приложения для обхода VPN или включите VPN только для выбранных приложений. Для сайтов и IP-адресов доступны отдельные правила.</p>
         </article>
         <article class="tile shortcuts">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-widgets"/></svg>
@@ -158,7 +148,7 @@
         <article class="tile appearance">
           <svg class="icon feature-icon" aria-hidden="true"><use href="#i-sun"/></svg>
           <h3>Плавные переходы и цвета обоев</h3>
-          <p>Пружинные анимации, тактильный отклик, светлая и тёмная темы. На Android 12+ Material You подбирает цвета по обоям.</p>
+          <p>В режиме OLED фон становится чёрным. При смене темы обои возвращаются. На Android 12+ палитра Monet работает во всех темах.</p>
         </article>
       </div>
     </section>
@@ -174,10 +164,10 @@
         </ol>
       </article>
       <dl class="facts">
-        <div><dt>Нативный интерфейс</dt><dd>Kotlin, Jetpack Compose и Material 3 Expressive с вариативным Inter.</dd></div>
+        <div><dt>Нативный интерфейс</dt><dd>Kotlin, Jetpack Compose и Material 3 Expressive со шрифтом Google Sans.</dd></div>
         <div><dt>Профили и подписки</dt><dd>DataStore хранит профили и настройки на устройстве. WorkManager обновляет подписки в фоне.</dd></div>
-        <div><dt>Пинг через прокси</dt><dd>Задержка измеряется через активное SOCKS5-подключение выбранного профиля.</dd></div>
-        <div><dt>Разрешения и аналитика</dt><dd>В коде приложения нет SDK аналитики и трекеров. Манифест запрашивает интернет, уведомления и разрешения для фоновой работы VPN.</dd></div>
+        <div><dt>Пинг через прокси</dt><dd>Для активного VPN используется SOCKS5. Для остальных профилей измеряется время подключения по TCP.</dd></div>
+        <div><dt>Разрешения и аналитика</dt><dd>В коде приложения нет SDK аналитики и трекеров. Манифест запрашивает доступ к сети, уведомлениям, камере для сканирования QR-кодов и разрешения для фоновой работы VPN.</dd></div>
       </dl>
     </section>
 

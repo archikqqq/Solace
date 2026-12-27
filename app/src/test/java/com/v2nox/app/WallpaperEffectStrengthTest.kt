@@ -1,9 +1,39 @@
 package com.v2nox.app
 
+import androidx.compose.ui.graphics.Color
+import com.v2nox.app.ui.theme.DarkColorScheme
+import com.v2nox.app.ui.theme.asOledBlackScheme
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WallpaperEffectStrengthTest {
+    @Test
+    fun oledKeepsSystemAccentsOnBlackSurfaces() {
+        val system = DarkColorScheme.copy(primary = Color.Cyan, primaryContainer = Color.Blue)
+        val oled = system.asOledBlackScheme()
+        assertEquals(Color.Black, oled.surface)
+        assertEquals(Color.Black, oled.background)
+        assertEquals(system.primary, oled.primary)
+        assertEquals(system.onPrimary, oled.onPrimary)
+        assertEquals(system.primaryContainer, oled.primaryContainer)
+        assertEquals(system.tertiary, oled.tertiary)
+    }
+
+    @Test
+    fun oledOnlyHidesTheWallpaperUntilAnotherThemeIsSelected() {
+        val oled = AppearanceSettings(
+            followSystem = false, darkTheme = true, oledBlack = true, wallpaperPath = "saved.jpg",
+        )
+        assertEquals(SolaceThemeMode.OLED_BLACK, oled.themeMode)
+        assertEquals(null, oled.activeWallpaperPath)
+        assertEquals("saved.jpg", oled.wallpaperPath)
+        val system = oled.copy(followSystem = true)
+        assertEquals(SolaceThemeMode.SYSTEM, system.themeMode)
+        assertEquals("saved.jpg", system.activeWallpaperPath)
+        assertEquals("saved.jpg", oled.copy(oledBlack = false).activeWallpaperPath)
+        assertEquals("saved.jpg", oled.copy(oledBlack = false, darkTheme = false).activeWallpaperPath)
+    }
+
     @Test
     fun homeCapsBlurAtLightAndRespectsLowerSettings() {
         assertEquals(3f, wallpaperBlurDp(true, true, 12f), 0f)

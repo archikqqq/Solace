@@ -132,11 +132,11 @@ internal fun MainScreen(
     }
     CompositionLocalProvider(
         LocalSolaceHaze provides haze,
-        LocalGlassWallpaper provides (glassEnabled && appearance.wallpaperPath != null),
+        LocalGlassWallpaper provides (glassEnabled && appearance.activeWallpaperPath != null),
     ) {
         Box(modifier.fillMaxSize()) {
             WallpaperBackground(
-                path = appearance.wallpaperPath,
+                path = appearance.activeWallpaperPath,
                 revision = appearance.wallpaperRevision,
                 strength = appearance.effectStrength,
                 modifier = Modifier.matchParentSize().then(if (haze == null) Modifier else Modifier.hazeSource(haze, zIndex = 0f)),
@@ -162,7 +162,7 @@ internal fun MainScreen(
                             state = state,
                             onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
                             onServers = { destination = MainDestination.Servers },
-                            onPing = { contextHaptic(view); viewModel.refreshPing() },
+                            onPing = { state.activeConfig?.let { contextHaptic(view); viewModel.pingServer(it) } },
                             onRefreshActive = { contextHaptic(view); viewModel.refreshActiveConfig() },
                             onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                             onToggleRussiaRouting = viewModel::setRouteRussiaDirect,
@@ -218,7 +218,7 @@ internal fun MainScreen(
                                 }
                             },
                             onBack = navigateBack,
-                            modifier = screenModifier.padding(bottom = LocalDockHeight.current),
+                            modifier = screenModifier,
                         )
                     }
                 }

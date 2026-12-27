@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
@@ -54,6 +55,15 @@ class V2NoxVpnService : VpnService() {
             }
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_RECONNECT) {
+            serviceScope.launch {
+                operationMutex.withLock {
+                    val config = runningConfig ?: return@withLock
+                    if (destroyed || state.value != VpnState.CONNECTED) return@withLock
+                    startVpnInternal(config, reconnect = true)
+                }
+            }
+        }
         if (intent?.action == ACTION_STOP) stopVpn()
         if (intent?.action == ACTION_START) {
             startForeground(NOTIFICATION_ID, buildNotification("Подключение…"))
@@ -71,8 +81,7 @@ class V2NoxVpnService : VpnService() {
                                 }
                                 error("Сначала выберите сервер")
                             }
-                        val settings = AppearanceRepository(applicationContext).settings.first()
-                        startVpnInternal(config, settings)
+                        startVpnInternal(config)
                     } catch (exception: Exception) {
                         if (exception is CancellationException) throw exception
                         failVpn(exception.message ?: "Не удалось загрузить активный сервер")
@@ -122,10 +131,7 @@ class V2NoxVpnService : VpnService() {
     fun startVpn(config: ServerConfig) {
         serviceScope.launch {
             operationMutex.withLock {
-                if (!destroyed) {
-                    val settings = AppearanceRepository(applicationContext).settings.first()
-                    startVpnInternal(config, settings)
-                }
+                if (!destroyed) startVpnInternal(config)
             }
         }
     }
@@ -136,17 +142,42 @@ class V2NoxVpnService : VpnService() {
         val latest = ServerRepository(applicationContext).activeServer.first()
             ?.takeIf { it.id == selectedId && it.subscriptionId == null } ?: return@withLock false
         reloadTunnelIfChanged(running, latest)
-        check(state.value == VpnState.CONNECTED) { "Не удалось применить конфигурацию" }
+        check(state.value == VpnState.CONNECTED && runningConfig?.hasSameTunnelConfig(latest) == true) {
+            "Не удалось применить конфигурацию"
+        }
         true
     }
 
     private suspend fun reloadTunnelIfChanged(running: ServerConfig, latest: ServerConfig) {
         if (running.id == latest.id && running.hasSameTunnelConfig(latest)) return
-        val settings = AppearanceRepository(applicationContext).settings.first()
-        startVpnInternal(latest, settings)
+        startVpnInternal(latest)
     }
 
-    private fun startVpnInternal(config: ServerConfig, settings: AppearanceSettings) {
+    private suspend fun startVpnInternal(config: ServerConfig, reconnect: Boolean = false) {
+        // Validate against Android before tearing down a working connection.
+        val builder = Builder()
+        val settings: AppearanceSettings
+        val applied = try {
+            settings = AppearanceRepository(applicationContext).vpnSettings.first()
+            settings.splitPolicy().applyTo(packageName) { pkg, allowed ->
+                try {
+                    if (allowed) builder.addAllowedApplication(pkg) else builder.addDisallowedApplication(pkg)
+                    true
+                } catch (_: PackageManager.NameNotFoundException) {
+                    false
+                }
+            }
+        } catch (exception: Exception) {
+            if (exception is CancellationException) throw exception
+            val message = if (exception is java.io.IOException) "Не удалось прочитать настройки VPN"
+                else exception.message ?: "Не удалось применить список приложений"
+            if (runningConfig == null) failVpn(message) else mutableError.value = message
+            android.os.Handler(mainLooper).post {
+                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        if (destroyed || (reconnect && applied == VpnStateHolder.appliedSplitPolicy.value)) return
         releaseTunnel()
         mutableError.value = null
         VpnStateHolder.mutableConnectedSinceMs.value = null
@@ -174,37 +205,14 @@ class V2NoxVpnService : VpnService() {
             bridgeConfig = yaml
             yaml.writeText(session.hevConfig())
 
-            val builder = Builder()
-                .setSession(config.name)
+            val established = builder.setSession(config.name)
                 .setMtu(VpnTunnelConfig.MTU)
                 .addAddress(VpnTunnelConfig.TUN_IPV4, 32)
                 .addAddress(VpnTunnelConfig.TUN_IPV6, 128)
                 .addRoute("0.0.0.0", 0)
                 .addRoute("::", 0)
                 .addDnsServer(VpnTunnelConfig.DNS_IPV4)
-            if (settings.splitTunnelEnabled) {
-                if (settings.splitTunnelBypassMode) {
-                    builder.addDisallowedApplication(packageName)
-                    settings.splitTunnelApps.forEach { pkg ->
-                        if (pkg != packageName) runCatching { builder.addDisallowedApplication(pkg) }
-                    }
-                    SolaceLogBuffer.append("INFO", "Split", "Исключено приложений: ${settings.splitTunnelApps.size}")
-                } else {
-                    applyAllowedApps(settings.splitTunnelApps, packageName) { pkg ->
-                        try {
-                            builder.addAllowedApplication(pkg)
-                            true
-                        } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
-                            false
-                        }
-                    }
-                    SolaceLogBuffer.append("INFO", "Split", "Проксируются только выбранные приложения: ${settings.splitTunnelApps.size}")
-                }
-            } else {
-                // Native Xray sockets and its upstream DNS must not loop back into TUN.
-                builder.addDisallowedApplication(packageName)
-            }
-            val established = builder.establish() ?: error("Не удалось создать VPN-интерфейс")
+                .establish() ?: error("Не удалось создать VPN-интерфейс")
             tunInterface = established
             check(TProxyService.TProxyStartService(yaml.absolutePath, established.fd)) {
                 "Не удалось запустить tun2socks"
@@ -213,6 +221,12 @@ class V2NoxVpnService : VpnService() {
             check(TProxyService.TProxyIsRunning()) { "Мост tun2socks завершился при запуске" }
 
             runningConfig = config
+            VpnStateHolder.appliedSplitPolicy.value = applied
+            if (applied.mode != SplitMode.OFF) {
+                val label = if (applied.mode == SplitMode.ONLY) "Через VPN" else "Исключено"
+                val count = applied.packages.size
+                SolaceLogBuffer.append("INFO", "Split", "$label: $count, пропущено: ${settings.splitTunnelApps.size - count}")
+            }
             ActiveProxyLatency.start(config.id, session.socks)
             VpnStateHolder.mutableConnectedSinceMs.value = System.currentTimeMillis()
             VpnStateHolder.mutableState.value = VpnState.CONNECTED
@@ -270,6 +284,7 @@ class V2NoxVpnService : VpnService() {
 
     private fun releaseTunnel() {
         runningConfig = null
+        VpnStateHolder.appliedSplitPolicy.value = null
         ActiveProxyLatency.stop()
         bridgeMonitor?.cancel()
         bridgeMonitor = null
@@ -361,6 +376,7 @@ class V2NoxVpnService : VpnService() {
             }
         }
         const val CHANNEL_ID = "v2nox_vpn"
+        const val ACTION_RECONNECT = "com.v2nox.app.action.RECONNECT_VPN"
         const val ACTION_START = "com.v2nox.app.action.START_VPN"
         const val ACTION_STOP = "com.v2nox.app.action.STOP_VPN"
         const val ACTION_WIDGET_TOGGLE = "com.v2nox.app.action.WIDGET_TOGGLE_VPN"

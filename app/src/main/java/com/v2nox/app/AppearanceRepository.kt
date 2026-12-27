@@ -5,7 +5,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -55,6 +54,8 @@ internal data class AppearanceSettings(
     val xrayLogLevel: String = "warning",
     val autoPingOnConnect: Boolean = true,
 ) {
+    val activeWallpaperPath: String? get() = wallpaperPath.takeUnless { themeMode == SolaceThemeMode.OLED_BLACK }
+
     val themeMode: SolaceThemeMode
         get() = when {
             followSystem -> SolaceThemeMode.SYSTEM
@@ -69,9 +70,8 @@ internal class AppearanceRepository(context: Context) {
     private val appContext = context.applicationContext
     private val dataStore = appContext.appearancePreferences
     private val wallpaperFile = File(appContext.filesDir, "custom_wallpaper.jpg")
-    val settings = dataStore.data.catch { error ->
-        if (error is IOException) emit(emptyPreferences()) else throw error
-    }.map { preferences ->
+    // A read error must not silently replace per-app VPN rules with the defaults.
+    val vpnSettings = dataStore.data.map { preferences ->
         AppearanceSettings(
             followSystem = preferences[FOLLOW_SYSTEM] ?: true,
             darkTheme = preferences[DARK_THEME] ?: false,
@@ -95,31 +95,15 @@ internal class AppearanceRepository(context: Context) {
         )
     }.flowOn(Dispatchers.IO)
 
-    suspend fun setFollowSystem(value: Boolean) { dataStore.edit { it[FOLLOW_SYSTEM] = value } }
-    suspend fun setDarkTheme(value: Boolean) { dataStore.edit { it[DARK_THEME] = value } }
-    suspend fun setOledBlack(value: Boolean) { dataStore.edit { it[OLED_BLACK] = value } }
+    val settings = vpnSettings.catch { error ->
+        if (error is IOException) emit(AppearanceSettings()) else throw error
+    }
+
     suspend fun setThemeMode(mode: SolaceThemeMode) {
         dataStore.edit {
-            when (mode) {
-                SolaceThemeMode.SYSTEM -> {
-                    it[FOLLOW_SYSTEM] = true
-                }
-                SolaceThemeMode.LIGHT -> {
-                    it[FOLLOW_SYSTEM] = false
-                    it[DARK_THEME] = false
-                    it[OLED_BLACK] = false
-                }
-                SolaceThemeMode.DARK -> {
-                    it[FOLLOW_SYSTEM] = false
-                    it[DARK_THEME] = true
-                    it[OLED_BLACK] = false
-                }
-                SolaceThemeMode.OLED_BLACK -> {
-                    it[FOLLOW_SYSTEM] = false
-                    it[DARK_THEME] = true
-                    it[OLED_BLACK] = true
-                }
-            }
+            it[FOLLOW_SYSTEM] = mode == SolaceThemeMode.SYSTEM
+            it[DARK_THEME] = mode == SolaceThemeMode.DARK || mode == SolaceThemeMode.OLED_BLACK
+            it[OLED_BLACK] = mode == SolaceThemeMode.OLED_BLACK
         }
     }
 

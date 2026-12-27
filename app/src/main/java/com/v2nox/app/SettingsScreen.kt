@@ -1,7 +1,5 @@
 package com.v2nox.app
 
-import com.v2nox.app.ui.components.scrollBlurSource
-import com.v2nox.app.ui.components.GlassAlertDialog
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.graphics.drawable.Icon
@@ -9,32 +7,40 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.zIndex
-import com.v2nox.app.ui.components.LocalSolaceHaze
-import com.v2nox.app.ui.components.glassOverlay
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
-import java.io.IOException
-import com.v2nox.app.ui.components.SegmentedListItem
+import com.v2nox.app.ui.components.GlassAlertDialog
 import com.v2nox.app.ui.components.SegmentedColumn
+import com.v2nox.app.ui.components.SegmentedListItem
 import com.v2nox.app.ui.components.SegmentedSwitchItem
+import com.v2nox.app.ui.components.SolaceRootBar
+import com.v2nox.app.ui.components.scrollBlurSource
+import com.v2nox.app.ui.theme.DarkColorScheme
+import com.v2nox.app.ui.theme.LightColorScheme
+import java.io.IOException
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +58,6 @@ internal fun SettingsScreen(
     val happEnabled by remember(context) { HappSpoof.enabled(context) }.collectAsStateWithLifecycle(initialValue = true)
     val autoUpdate by subscriptions.autoUpdateSettings.collectAsStateWithLifecycle(SubscriptionAutoUpdateSettings())
     val scope = rememberCoroutineScope()
-    val systemDarkTheme = isSystemInDarkTheme()
     var saveError by remember { mutableStateOf(false) }
     var wallpaperBusy by remember { mutableStateOf(false) }
     var wallpaperError by remember { mutableStateOf<String?>(null) }
@@ -84,87 +89,63 @@ internal fun SettingsScreen(
             repository.setWallpaper(uri)
         }
     }
-    Box(modifier) {
-        val glass = LocalSolaceHaze.current != null
-        TopAppBar(
-            modifier = Modifier.zIndex(1f).then(
-                if (glass) Modifier.glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh)
-                else Modifier,
-            ),
-            title = {
-                Text(
-                    "Настройки",
-                    Modifier.padding(start = 4.dp),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            },
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-        )
+    var showWallpaper by rememberSaveable { mutableStateOf(false) }
+    val oled = settings.themeMode == SolaceThemeMode.OLED_BLACK
+    Column(modifier) {
+        SolaceRootBar("Настройки") {
+            FilledTonalIconButton(onClick = onRouting) { Icon(Icons.Rounded.Tune, "Правила маршрутизации") }
+        }
         LazyColumn(
-            modifier = Modifier.fillMaxSize().navigationBarsPadding()
-                .then(if (glass) Modifier else Modifier.padding(top = 64.dp))
-                .scrollBlurSource(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (glass) 80.dp else 16.dp, bottom = FloatingDockContentPadding),
+            modifier = Modifier.fillMaxSize().navigationBarsPadding().scrollBlurSource(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 14.dp, bottom = FloatingDockContentPadding),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             item {
-                Text("ОФОРМЛЕНИЕ", Modifier.padding(bottom = 12.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Оформление", Modifier.padding(start = 8.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             }
             item {
-                ExpressiveButtonGroup(
-                    options = listOf("Система", "Светлая", "Тёмная", "OLED"),
-                    selectedIndex = settings.themeMode.ordinal,
-                    onSelect = { index -> save { repository.setThemeMode(SolaceThemeMode.entries[index]) } },
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                )
+                ThemePicker(settings) { mode -> save { repository.setThemeMode(mode) } }
             }
             item {
                 ExpressiveSwitchRow(
-                    title = "Как в системе",
-                    subtitle = "Автоматически менять светлую и тёмную тему",
-                    icon = { Icon(Icons.Rounded.BrightnessAuto, null) },
-                    checked = settings.followSystem,
-                    onCheckedChange = { save { repository.setFollowSystem(it) } },
-                    shape = groupedShape(0, 4),
-                )
-            }
-            item {
-                ExpressiveSwitchRow(
-                    title = "Тёмная тема",
-                    subtitle = if (settings.followSystem) "Управляется системой" else "Комфортное оформление в темноте",
-                    icon = { Icon(Icons.Rounded.DarkMode, null) },
-                    checked = if (settings.followSystem) systemDarkTheme else settings.darkTheme,
-                    enabled = !settings.followSystem,
-                    onCheckedChange = { save { repository.setDarkTheme(it) } },
-                    shape = groupedShape(1, 4),
-                )
-            }
-            item {
-                ExpressiveSwitchRow(
-                    title = "Цвета обоев",
-                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Палитра Monet из вашей системы" else "Доступно с Android 12",
+                    title = "Цвета системы",
+                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "Палитра Monet" else "Доступно с Android 12",
                     icon = { Icon(Icons.Rounded.Palette, null) },
                     checked = settings.dynamicColor,
                     enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
                     onCheckedChange = { save { repository.setDynamicColor(it) } },
-                    shape = groupedShape(2, 4),
+                    shape = groupedShape(0, 3),
                 )
             }
             item {
                 ExpressiveSwitchRow(
-                    title = "Эффект матового стекла (Frosted Glass)",
-                    subtitle = if (Build.VERSION.SDK_INT >= 31) "Размытие под панелями навигации и диалогами"
+                    title = "Матовое стекло",
+                    subtitle = if (Build.VERSION.SDK_INT >= 31) "Панели и диалоги"
                         else "Доступно с Android 12",
                     icon = { Icon(Icons.Rounded.BlurOn, null) },
                     checked = settings.frostedGlass,
                     enabled = Build.VERSION.SDK_INT >= 31,
                     onCheckedChange = { save { repository.setFrostedGlass(it) } },
-                    shape = groupedShape(3, 4),
+                    shape = groupedShape(1, 3),
                 )
             }
             item {
+                SegmentedListItem(
+                    headline = "Фон приложения",
+                    supportingText = when {
+                        oled && settings.wallpaperPath != null -> "Обои вернутся при смене темы"
+                        oled -> "Обои недоступны в OLED"
+                        settings.wallpaperPath != null -> "Обои, размытие и затемнение"
+                        else -> "Выбрать обои"
+                    },
+                    index = 2, count = 3,
+                    leadingContent = { Icon(Icons.Rounded.Wallpaper, null) },
+                    trailingContent = { if (!oled) Icon(if (showWallpaper) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null) },
+                    onClick = if (oled) null else ({ showWallpaper = !showWallpaper }),
+                )
+            }
+            if (!oled && showWallpaper) item {
                 WallpaperSettingsCard(
                     settings = settings,
                     busy = wallpaperBusy,
@@ -183,7 +164,7 @@ internal fun SettingsScreen(
                     modifier = Modifier.padding(top = 12.dp),
                 )
             }
-            if (settings.wallpaperPath != null) {
+            if (showWallpaper && settings.activeWallpaperPath != null) {
                 item {
                     ExpressiveCard {
                         Text("Размытие обоев", style = MaterialTheme.typography.titleSmall)
@@ -202,16 +183,45 @@ internal fun SettingsScreen(
                 }
             }
             item {
-                Text("ПОДПИСКИ", Modifier.padding(top = 28.dp, bottom = 12.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Подключение", Modifier.padding(start = 8.dp, top = 24.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            item {
+                SegmentedListItem(
+                    headline = "Раздельное туннелирование",
+                    supportingText = when {
+                        !settings.splitTunnelEnabled -> "Все приложения"
+                        !settings.splitTunnelBypassMode && settings.splitTunnelApps.isEmpty() -> "Выберите приложения для VPN"
+                        settings.splitTunnelBypassMode -> "В обход VPN выбрано: ${settings.splitTunnelApps.size}"
+                        else -> "Через VPN выбрано: ${settings.splitTunnelApps.size}"
+                    },
+                    index = 0, count = 2,
+                    leadingContent = { Icon(Icons.Rounded.Apps, null) },
+                    trailingContent = { Icon(Icons.Rounded.ChevronRight, null) },
+                    onClick = onSplitTunneling,
+                )
+            }
+            item {
+                SegmentedListItem(
+                    headline = "Правила маршрутизации",
+                    supportingText = "Сайты России, домены и IP",
+                    index = 1, count = 2,
+                    leadingContent = { Icon(Icons.Rounded.Route, null) },
+                    trailingContent = { Icon(Icons.Rounded.ChevronRight, null) },
+                    onClick = onRouting,
+                )
+            }
+            item {
+                Text("Подписки", Modifier.padding(start = 8.dp, top = 24.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             }
             item {
                 val intervals = SubscriptionAutoUpdateSettings.intervals
                 val count = if (autoUpdate.enabled) 3 else 1
                 SegmentedColumn {
                     SegmentedSwitchItem(
-                        headline = "Автообновление подписок",
-                        supportingText = "Проверять новые конфигурации в фоне",
+                        headline = "Автообновление",
+                        supportingText = if (autoUpdate.enabled) "Интервал · ${autoUpdate.intervalHours} ч" else "Выключено",
                         checked = autoUpdate.enabled,
                         onCheckedChange = { save { subscriptions.setAutoUpdate(enabled = it) } },
                         index = 0,
@@ -249,13 +259,13 @@ internal fun SettingsScreen(
                 )
             }
             item {
-                Text("ПОДКЛЮЧЕНИЕ", Modifier.padding(top = 28.dp, bottom = 12.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                Text("Управление", Modifier.padding(start = 8.dp, top = 24.dp, bottom = 10.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             }
             item {
                 ExpressiveSwitchRow(
-                    title = "Проверять задержку автоматически",
-                    subtitle = "Обновлять ping при подключении",
+                    title = "Автопроверка пинга",
+                    subtitle = "При подключении",
                     icon = { Icon(Icons.Rounded.NetworkPing, null) },
                     checked = settings.autoPingOnConnect,
                     onCheckedChange = { save { repository.setAutoPingOnConnect(it) } },
@@ -270,39 +280,15 @@ internal fun SettingsScreen(
                     shape = groupedShape(1, 4),
                 )
             }
-            item { SegmentedListItem(headline = "Открыть журнал", index = 2, count = 4,
+            item { SegmentedListItem(headline = "Журнал работы", supportingText = "События VPN и Xray", index = 2, count = 4,
                 leadingContent = { Icon(Icons.Rounded.Terminal, null) },
                 trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onLogs) }
             item { SegmentedListItem(headline = "О приложении", index = 3, count = 4,
                 leadingContent = { Icon(Icons.Rounded.Info, null) },
                 trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onAbout) }
-            item {
-                Text("МАРШРУТИЗАЦИЯ", Modifier.padding(top = 28.dp, bottom = 12.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            item {
-                ExpressiveSwitchRow(
-                    title = "Маршрутизация для России",
-                    subtitle = "Пускать сайты и сервисы РФ напрямую без VPN",
-                    icon = { Icon(Icons.Rounded.Language, null) },
-                    checked = settings.routeRussiaDirect,
-                    onCheckedChange = { save { repository.setRouteRussiaDirect(it) } },
-                    shape = groupedShape(0, 3),
-                )
-            }
-            item { SegmentedListItem(headline = "Правила маршрутизации", index = 1, count = 3,
-                leadingContent = { Icon(Icons.Rounded.Route, null) },
-                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onRouting) }
-            item { SegmentedListItem(headline = "Раздельное туннелирование", index = 2, count = 3,
-                leadingContent = { Icon(Icons.Rounded.Apps, null) },
-                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) }, onClick = onSplitTunneling) }
             if (saveError) item {
                 Text("Не удалось сохранить настройки. Попробуйте ещё раз.", Modifier.padding(12.dp),
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-            }
-            item {
-                Text("УПРАВЛЕНИЕ", Modifier.padding(top = 28.dp, bottom = 12.dp),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
             item {
                 ExpressiveCard(shape = groupedShape(0, 1)) {
@@ -352,6 +338,59 @@ internal fun SettingsScreen(
                 item {
                     Text(result, Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ThemePicker(settings: AppearanceSettings, onSelect: (SolaceThemeMode) -> Unit) {
+    val context = LocalContext.current
+    val monet = settings.dynamicColor
+    val light = if (monet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicLightColorScheme(context) else LightColorScheme
+    val dark = if (monet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicDarkColorScheme(context) else DarkColorScheme
+    val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+        val columns = if (maxWidth.value < 304 * LocalDensity.current.fontScale) 2 else 4
+        FlowRow(
+            Modifier.fillMaxWidth().selectableGroup(),
+            maxItemsInEachRow = columns,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SolaceThemeMode.entries.forEach { mode ->
+                val selected = settings.themeMode == mode
+                val preview = if (mode == SolaceThemeMode.LIGHT) light else dark
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                        .background(if (selected) colors.primaryContainer else colors.surfaceContainer)
+                        .selectable(selected, role = Role.RadioButton, onClick = { onSelect(mode) })
+                        .padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(58.dp, 60.dp).clip(RoundedCornerShape(13.dp))
+                        .background(if (mode == SolaceThemeMode.OLED_BLACK) Color.Black else preview.surface)) {
+                        if (mode == SolaceThemeMode.SYSTEM) Box(Modifier.fillMaxHeight().fillMaxWidth(.5f).background(light.surface))
+                        Box(Modifier.align(Alignment.TopCenter).padding(top = 12.dp).size(22.dp).background(preview.primary, CircleShape))
+                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp)
+                            .size(36.dp, 6.dp).background(preview.outline, CircleShape))
+                        if (selected) Icon(Icons.Rounded.Check, null,
+                            Modifier.align(Alignment.TopEnd).size(22.dp).background(colors.primary, CircleShape).padding(3.dp),
+                            tint = colors.onPrimary)
+                    }
+                    Text(
+                        when (mode) {
+                            SolaceThemeMode.SYSTEM -> "Система"
+                            SolaceThemeMode.LIGHT -> "Светлая"
+                            SolaceThemeMode.DARK -> "Тёмная"
+                            SolaceThemeMode.OLED_BLACK -> "OLED"
+                        },
+                        color = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
                 }
             }
         }

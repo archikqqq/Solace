@@ -1,36 +1,29 @@
 package com.v2nox.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.zIndex
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -40,17 +33,13 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.TopAppBarDefaults
@@ -59,30 +48,23 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.v2nox.app.MainDestination
 import com.v2nox.app.ui.theme.SolaceMotion
 
-private val DockHeight = 64.dp
-private val DockItemHeight = 48.dp
-private const val DockPressedScale = 0.92f
-
-/**
- * Primary Material 3 Expressive FloatingToolbar navigation dock.
- * Replaces deprecated BottomAppBar; uses tonal containment with zero decorative borders.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SolaceFloatingNavigationDock(
     selected: MainDestination,
@@ -90,182 +72,75 @@ internal fun SolaceFloatingNavigationDock(
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
+        modifier.fillMaxWidth()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
         contentAlignment = Alignment.Center,
     ) {
-        val showLabel = maxWidth >= 320.dp && LocalDensity.current.fontScale <= 1.3f
+        val labels = maxWidth >= 312.dp && LocalDensity.current.fontScale <= 1.3f
+        val surface = MaterialTheme.colorScheme.surface
+        if (LocalSolaceHaze.current == null) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                0f to surface.copy(alpha = 0f),
+                0.4f to surface.copy(alpha = 0.88f),
+                1f to surface,
+            )))
+        }
         Row(
-            Modifier
-                .selectableGroup()
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)
+                .widthIn(max = 330.dp).fillMaxWidth()
+                .glassOverlay(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh)
+                .selectableGroup().padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
-            HorizontalFloatingToolbar(
-                modifier = Modifier.glassOverlay(CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh),
-                expanded = true,
-                contentPadding = PaddingValues(8.dp),
-                shape = CircleShape,
-                colors = FloatingToolbarDefaults.standardFloatingToolbarColors(
-                    toolbarContainerColor = Color.Transparent,
-                ),
-                expandedShadowElevation = 0.dp,
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    DockTab(
-                        destination = MainDestination.Home,
-                        icon = Icons.Rounded.Home,
-                        active = selected == MainDestination.Home,
-                        showLabel = showLabel,
-                        onClick = { onSelect(MainDestination.Home) },
-                    )
-                    DockTab(
-                        destination = MainDestination.Servers,
-                        icon = Icons.Rounded.Dns,
-                        active = selected == MainDestination.Servers,
-                        showLabel = showLabel,
-                        onClick = { onSelect(MainDestination.Servers) },
-                    )
-                }
-            }
-            SettingsActionCircle(
-                selected = selected == MainDestination.Settings,
-                showLabel = showLabel,
-                onClick = { onSelect(MainDestination.Settings) },
-            )
+            DockTab(MainDestination.Home, Icons.Rounded.Home, selected, labels, onSelect)
+            DockTab(MainDestination.Servers, Icons.Rounded.Dns, selected, labels, onSelect)
+            DockTab(MainDestination.Settings, Icons.Rounded.Settings, selected, labels, onSelect)
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DockTab(
+private fun RowScope.DockTab(
     destination: MainDestination,
     icon: ImageVector,
-    active: Boolean,
-    showLabel: Boolean,
-    onClick: () -> Unit,
+    selected: MainDestination,
+    labels: Boolean,
+    onSelect: (MainDestination) -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) DockPressedScale else 1f,
-        animationSpec = SolaceMotion.fastSpatialSpec(),
-        label = "dockTabScale",
+    val active = destination == selected
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        if (active) colors.primaryContainer else Color.Transparent,
+        SolaceMotion.fastEffectsSpec(), label = "tabBackground",
     )
-    val containerColor by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        animationSpec = SolaceMotion.defaultEffectsSpec(),
-        label = "dockTabContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (active) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = SolaceMotion.defaultEffectsSpec(),
-        label = "dockTabContent",
-    )
+    Column(
+        Modifier.weight(1f).clip(CircleShape)
+            .selectable(active, role = Role.Tab, onClick = { onSelect(destination) })
+            .heightIn(min = if (labels) 62.dp else 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Box(Modifier.size(72.dp, 34.dp).background(background, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, if (labels) null else destination.label, tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant)
+        }
+        if (labels) Text(
+            destination.label,
+            style = MaterialTheme.typography.labelMediumEmphasized,
+            color = if (active) colors.primary else colors.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun SolaceRootBar(title: String, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
-        Modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .height(DockItemHeight)
-            .clip(CircleShape)
-            .background(containerColor)
-            .selectable(
-                selected = active,
-                interactionSource = interaction,
-                indication = LocalIndication.current,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(horizontal = 14.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = if (active && showLabel) null else destination.label,
-            modifier = Modifier.size(24.dp),
-            tint = contentColor,
-        )
-        DockLabel(destination, active && showLabel, contentColor)
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun RowScope.DockLabel(destination: MainDestination, visible: Boolean, color: Color) {
-    AnimatedVisibility(
-        visible = visible,
-        enter = expandHorizontally(SolaceMotion.defaultSpatialSpec(), Alignment.Start) +
-            fadeIn(SolaceMotion.defaultEffectsSpec()),
-        exit = shrinkHorizontally(SolaceMotion.defaultSpatialSpec(), Alignment.Start) +
-            fadeOut(SolaceMotion.fastEffectsSpec()),
-    ) {
-        Text(
-            text = destination.label,
-            modifier = Modifier.padding(start = 8.dp),
-            style = MaterialTheme.typography.labelLargeEmphasized,
-            color = color,
-            maxLines = 1,
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun SettingsActionCircle(selected: Boolean, showLabel: Boolean, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) DockPressedScale else 1f,
-        animationSpec = SolaceMotion.fastSpatialSpec(),
-        label = "settingsCircleScale",
-    )
-    val containerColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        animationSpec = SolaceMotion.defaultEffectsSpec(),
-        label = "settingsCircleContainer",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = SolaceMotion.defaultEffectsSpec(),
-        label = "settingsCircleContent",
-    )
-    Surface(
-        modifier = Modifier
-            .height(DockHeight)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .frostedSurface(CircleShape, containerColor),
-        shape = CircleShape,
-        color = Color.Transparent,
-        shadowElevation = 0.dp,
-    ) {
-        Row(
-            Modifier
-                .height(DockHeight)
-                .clip(CircleShape)
-                .selectable(
-                    selected = selected,
-                    interactionSource = interaction,
-                    indication = LocalIndication.current,
-                    role = Role.Tab,
-                    onClick = onClick,
-                )
-                .padding(horizontal = (DockHeight - 24.dp) / 2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = if (selected && showLabel) null else MainDestination.Settings.label,
-                modifier = Modifier.size(24.dp),
-                tint = contentColor,
-            )
-            DockLabel(MainDestination.Settings, selected && showLabel, contentColor)
-        }
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.headlineLargeEmphasized)
+        actions()
     }
 }
 
@@ -285,14 +160,14 @@ fun SolaceMediumFlexibleTopAppBar(
 ) {
     MediumFlexibleTopAppBar(
         title = {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         },
         subtitle = subtitle?.let { sub ->
             { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
+                FilledTonalIconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
                 }
             }
@@ -325,14 +200,14 @@ fun SolaceLargeFlexibleTopAppBar(
 ) {
     LargeFlexibleTopAppBar(
         title = {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
         },
         subtitle = subtitle?.let { sub ->
             { Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
+                FilledTonalIconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Назад")
                 }
             }
@@ -366,7 +241,7 @@ fun SolaceSearchField(
     }
     LaunchedEffect(textFieldState) {
         snapshotFlow { textFieldState.text.toString() }.collect { latest ->
-            if (latest != query) onQueryChange(latest)
+            onQueryChange(latest)
         }
     }
     SearchBarDefaults.InputField(

@@ -348,7 +348,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun selectConfig(config: ServerConfig) {
-        val selected = mutableUiState.value.savedConfigs.firstOrNull { it.identityKey == config.identityKey } ?: return
+        val selected = mutableUiState.value.savedConfigs.firstOrNull { it.id == config.id } ?: return
         mutableUiState.value = mutableUiState.value.copy(activeConfig = selected, errorMessage = null)
         viewModelScope.launch { serverRepository.setActiveServerId(selected.id) }
     }
@@ -361,24 +361,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             errorMessage = null,
         )
         viewModelScope.launch { serverRepository.saveServer(updated) }
-    }
-
-    fun refreshPing() {
-        val state = mutableUiState.value
-        val config = state.activeConfig ?: return
-        if (state.vpnState != VpnState.CONNECTED || state.pingingServerId != null) return
-        mutableUiState.value = state.copy(pingingServerId = config.id)
-        viewModelScope.launch {
-            try {
-                val result = serverRepository.measurePing(config)
-                val current = mutableUiState.value
-                if (current.savedConfigs.any { it.id == config.id && it.hasSameTunnelConfig(config) }) {
-                    mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
-                }
-            } finally {
-                mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
-            }
-        }
     }
 
     fun pingServer(config: ServerConfig) {
