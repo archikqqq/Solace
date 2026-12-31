@@ -104,8 +104,9 @@ internal fun SplitTunnelingScreen(
     var onlySelected by rememberSaveable { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<InstalledAppItem>?>(null) }
 
-    val applied = VpnStateHolder.appliedSplitPolicy.collectAsStateWithLifecycle().value
-    val vpnState by VpnStateHolder.state.collectAsStateWithLifecycle()
+    val status by VpnStateHolder.status.collectAsStateWithLifecycle()
+    val applied = status.split
+    val vpnState = status.state
     val available = remember(apps) { apps?.mapTo(hashSetOf()) { it.packageName } }
     val requested = remember(available, settings) { available?.let { settings.splitPolicy(it) } }
     val missing = remember(available, settings.splitTunnelApps, query) {

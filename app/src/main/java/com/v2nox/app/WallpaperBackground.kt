@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.v2nox.app.ui.theme.SolaceMotion
+import com.v2nox.app.ui.components.LocalGlassRequested
+import com.v2nox.app.ui.components.LocalWallpaperPowerSave
 import java.io.File
 
 internal fun wallpaperBlurDp(isHome: Boolean, supportsBlur: Boolean, requested: Float): Float =
@@ -39,8 +41,13 @@ internal enum class WallpaperEffectStrength(val blurDp: Int, private val surface
     MEDIUM(6, 0.42f, 0.12f),
     STRONG(12, 0.60f, 0.16f);
 
+    fun tintAlpha(glass: Boolean) = if (glass) tintAlpha / 2f else tintAlpha
+
     fun surfaceAlpha(supportsBlur: Boolean): Float = surfaceAlpha + if (supportsBlur) 0f else 0.15f
 }
+
+internal fun wallpaperScrim(dim: Float, glass: Boolean) =
+    if (glass) (dim + 0.04f).coerceAtMost(0.80f) else (dim + 0.18f).coerceAtMost(0.88f)
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -54,9 +61,12 @@ internal fun WallpaperBackground(
     dimAlphaOverride: Float? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val glass = LocalGlassRequested.current
+    val powerSave = LocalWallpaperPowerSave.current
+    val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !powerSave
     val targetBlur = blurDpOverride ?: strength.blurDp.toFloat()
-    val targetDim = dimAlphaOverride ?: strength.surfaceAlpha(supportsBlur)
+    val targetDim = dimAlphaOverride?.let { if (powerSave) (it + 0.15f).coerceAtMost(1f) else it }
+        ?: strength.surfaceAlpha(supportsBlur)
 
     val tabScale by animateFloatAsState(
         targetValue = if (isHome) 1.0f else 1.06f,
@@ -74,12 +84,12 @@ internal fun WallpaperBackground(
         label = "wallpaperHomeVignetteAlpha",
     )
     val secondaryScrimAlpha by animateFloatAsState(
-        targetValue = if (isHome) 0f else (targetDim + 0.18f).coerceAtMost(0.88f),
+        targetValue = if (isHome) 0f else wallpaperScrim(targetDim, glass),
         animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperSecondaryScrimAlpha",
     )
     val tintAlpha by animateFloatAsState(
-        targetValue = strength.tintAlpha,
+        targetValue = strength.tintAlpha(glass),
         animationSpec = SolaceMotion.defaultEffectsSpec(),
         label = "wallpaperTintAlpha",
     )
@@ -135,11 +145,14 @@ internal fun WallpaperBackground(
                 )
             }
 
-            val homeVignetteBrush = remember(colors.surface, targetDim) {
+            val homeVignetteBrush = remember(colors.surface, targetDim, glass, supportsBlur, strength, dimAlphaOverride) {
+                val center = if (glass && supportsBlur && strength == WallpaperEffectStrength.MEDIUM && dimAlphaOverride == null) {
+                    0.36f
+                } else (0.28f + targetDim * 0.38f).coerceAtMost(0.70f)
                 Brush.verticalGradient(
                     0.00f to colors.surface.copy(alpha = (0.78f + targetDim * 0.18f).coerceAtMost(0.92f)),
                     0.24f to colors.surface.copy(alpha = (0.36f + targetDim * 0.36f).coerceAtMost(0.80f)),
-                    0.46f to colors.surface.copy(alpha = (0.28f + targetDim * 0.38f).coerceAtMost(0.70f)),
+                    0.46f to colors.surface.copy(alpha = center),
                     0.72f to colors.surface.copy(alpha = (0.45f + targetDim * 0.35f).coerceAtMost(0.90f)),
                     1.00f to colors.surface.copy(alpha = (0.64f + targetDim * 0.30f).coerceAtMost(0.94f)),
                 )

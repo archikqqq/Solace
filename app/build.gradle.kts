@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2nox.app"
         minSdk = 29 // Minimum supported by the HEV Android AAR.
         targetSdk = 36
-        versionCode = 18
-        versionName = "1.5.1"
+        versionCode = 20
+        versionName = "1.5.2"
 
         ndk {
             abiFilters.addAll(listOf("arm64-v8a"))
@@ -56,6 +56,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+    testOptions.unitTests.isIncludeAndroidResources = true
     buildFeatures {
         compose = true
     }
@@ -83,7 +84,10 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.16.1")
     testImplementation("org.json:json:20231013")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

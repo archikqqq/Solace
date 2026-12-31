@@ -17,6 +17,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.v2nox.app.ui.components.LocalSolaceHaze
 import com.v2nox.app.ui.components.LocalGlassWallpaper
+import com.v2nox.app.ui.components.LocalGlassRequested
+import com.v2nox.app.ui.components.LocalWallpaperPowerSave
+import com.v2nox.app.ui.components.LocalWallpaperScrim
+import com.v2nox.app.ui.components.rememberBatterySaver
 import com.v2nox.app.ui.components.rememberSolaceBlurEnabled
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -124,7 +128,8 @@ internal fun MainScreen(
     var logsOrigin by rememberSaveable { mutableStateOf(MainDestination.Home) }
     val navigateBack = { destination = destination.backTarget(logsOrigin) }
     BackHandler(enabled = destination != MainDestination.Home, onBack = navigateBack)
-    val glassEnabled = rememberSolaceBlurEnabled(appearance.frostedGlass)
+    val batterySaver = appearance.frostedGlass && rememberBatterySaver()
+    val glassEnabled = rememberSolaceBlurEnabled(appearance.frostedGlass, batterySaver)
     val haze = if (glassEnabled) rememberHazeState() else null
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(viewModel) {
@@ -132,6 +137,11 @@ internal fun MainScreen(
     }
     CompositionLocalProvider(
         LocalSolaceHaze provides haze,
+        LocalGlassRequested provides appearance.frostedGlass,
+        LocalWallpaperPowerSave provides batterySaver,
+        LocalWallpaperScrim provides if (appearance.frostedGlass && appearance.activeWallpaperPath != null) {
+            wallpaperScrim(appearance.wallpaperDimOverride ?: appearance.effectStrength.surfaceAlpha(true), true)
+        } else 1f,
         LocalGlassWallpaper provides (glassEnabled && appearance.activeWallpaperPath != null),
     ) {
         Box(modifier.fillMaxSize()) {
@@ -160,9 +170,10 @@ internal fun MainScreen(
                     when (screen) {
                         MainDestination.Home -> Dashboard(
                             state = state,
-                            onToggle = { if (state.vpnState == VpnState.DISCONNECTED) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
+                            traffic = viewModel.traffic,
+                            onToggle = { if (state.vpnState.idle) confirmHaptic(view) else contextHaptic(view); viewModel.toggleVpn(context) },
                             onServers = { destination = MainDestination.Servers },
-                            onPing = { state.activeConfig?.let { contextHaptic(view); viewModel.pingServer(it) } },
+                            onPing = { state.displayedConfig?.let { contextHaptic(view); viewModel.pingServer(it) } },
                             onRefreshActive = { contextHaptic(view); viewModel.refreshActiveConfig() },
                             onQuickSelect = { contextHaptic(view); viewModel.selectConfig(it) },
                             onToggleRussiaRouting = viewModel::setRouteRussiaDirect,
@@ -189,14 +200,14 @@ internal fun MainScreen(
                             modifier = screenModifier,
                         )
                         MainDestination.Settings -> SettingsScreen(
-                            appearance, appearanceRepository, viewModel.subscriptionRepository,
+                            appearance, appearanceRepository, viewModel.subscriptionRepository, jsonManaged = state.jsonManaged,
                             onRouting = { destination = MainDestination.Routing },
                             onSplitTunneling = { destination = MainDestination.SplitTunneling },
                             onLogs = { logsOrigin = MainDestination.Settings; destination = MainDestination.Logs },
                             onAbout = { destination = MainDestination.About },
                             modifier = screenModifier,
                         )
-                        MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, onBack = navigateBack, modifier = screenModifier)
+                        MainDestination.Routing -> RoutingRulesScreen(appearance, appearanceRepository, jsonManaged = state.jsonManaged, onBack = navigateBack, modifier = screenModifier)
                         MainDestination.SplitTunneling -> SplitTunnelingScreen(appearance, appearanceRepository, onBack = navigateBack, modifier = screenModifier)
                         MainDestination.Logs -> LogsScreen(onBack = navigateBack, modifier = screenModifier)
                         MainDestination.About -> AboutScreen(onBack = navigateBack, modifier = screenModifier)

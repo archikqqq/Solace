@@ -2,14 +2,21 @@ package com.v2nox.app
 
 import org.json.JSONObject
 
-enum class VpnState {
-    DISCONNECTED,
-    CONNECTING,
-    CONNECTED,
-    STOPPING,
+enum class VpnState(val label: String) {
+    DISCONNECTED("VPN отключён"),
+    CONNECTING("Подключение…"),
+    VERIFYING("Проверка связи…"),
+    CONNECTED("VPN подключён"),
+    WAITING_NETWORK("Ждём сеть"),
+    DEGRADED("Нет связи"),
+    RECOVERING("Пробуем снова…"),
+    ERROR("Ошибка VPN"),
+    STOPPING("Отключение…");
+
+    val idle get() = this == DISCONNECTED || this == ERROR
+    val cancellable get() = !idle && this != STOPPING && this != CONNECTED
 }
 
-/** Remove this declaration if the project already provides ServerConfig in another package. */
 data class ServerConfig(
     val id: String,
     val name: String,

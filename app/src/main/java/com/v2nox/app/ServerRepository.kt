@@ -2,18 +2,21 @@ package com.v2nox.app
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val Context.serverPreferences by preferencesDataStore(name = "servers")
+internal val Context.serverPreferences by preferencesDataStore(name = "servers")
 
 class ServerRepository(context: Context) {
     private val dataStore = context.applicationContext.serverPreferences
@@ -27,31 +30,41 @@ class ServerRepository(context: Context) {
     }
 
     internal val selection = dataStore.data.map { preferences ->
-        decodeServers(preferences[SERVER_LIST_KEY].orEmpty()) to preferences[ACTIVE_SERVER_ID_KEY]
-    }
+        preferences[SERVER_LIST_KEY].orEmpty() to preferences[ACTIVE_SERVER_ID_KEY]
+    }.distinctUntilChanged().map { (list, id) -> decodeServers(list) to id }.flowOn(Dispatchers.IO)
 
     val activeServer: Flow<ServerConfig?> = selection.map { (configs, activeId) ->
         configs.firstOrNull { it.id == activeId }
     }
 
     suspend fun measurePing(server: ServerConfig): Long = withContext(Dispatchers.IO) {
-        ActiveProxyLatency.measure(server.id).also { recordPing(server, it) }
+        ActiveProxyLatency.probe(server.id).also { recordPing(server, it) }
     }
 
     suspend fun recordPing(server: ServerConfig, latency: Long) {
-        val selected = activeServer.first()
-        if (selected?.id == server.id && selected.hasSameTunnelConfig(server)) {
+        if (activeServerId.first() == server.id) {
             lastPing.value = server to latency
         }
     }
 
-    suspend fun saveServer(config: ServerConfig) {
+    suspend fun saveServer(config: ServerConfig) = saveServers(listOf(config))
+
+    suspend fun saveServers(configs: List<ServerConfig>, selectFirst: Boolean = false) {
         dataStore.edit { preferences ->
-            val current = decodeServers(preferences[SERVER_LIST_KEY].orEmpty())
-            val updated = current.toMutableList()
-            val index = updated.indexOfFirst { it.id == config.id }
-            if (index >= 0) updated[index] = config else updated.add(config)
-            preferences[SERVER_LIST_KEY] = encodeServers(updated)
+            val current = decodeServers(preferences[SERVER_LIST_KEY].orEmpty()).associateBy { it.id }.toMutableMap()
+            configs.forEach { current[it.id] = it }
+            preferences[SERVER_LIST_KEY] = encodeServers(current.values.toList())
+            if (selectFirst && preferences[ACTIVE_SERVER_ID_KEY] == null && configs.isNotEmpty()) {
+                preferences[ACTIVE_SERVER_ID_KEY] = configs.first().id
+            }
+        }
+    }
+
+    suspend fun restoreSelection(expected: String, previous: String) {
+        dataStore.edit {
+            if (it[ACTIVE_SERVER_ID_KEY] == expected && decodeServers(it[SERVER_LIST_KEY].orEmpty()).any { s -> s.id == previous }) {
+                it[ACTIVE_SERVER_ID_KEY] = previous
+            }
         }
     }
 
@@ -59,28 +72,28 @@ class ServerRepository(context: Context) {
         dataStore.edit { preferences ->
             val updated = decodeServers(preferences[SERVER_LIST_KEY].orEmpty()).filterNot { it.id == id }
             preferences[SERVER_LIST_KEY] = encodeServers(updated)
-        }
-    }
-
-    suspend fun replaceSubscriptionServers(subscriptionId: String, newServers: List<ServerConfig>) {
-        dataStore.edit { preferences ->
-            val current = decodeServers(preferences[SERVER_LIST_KEY].orEmpty())
-            val previous = current.filter { it.subscriptionId == subscriptionId }
-            val replacements = matchSubscriptionServers(previous, newServers, subscriptionId)
-            val updated = current.filterNot { it.subscriptionId == subscriptionId } + replacements
-            preferences[SERVER_LIST_KEY] = encodeServers(updated)
-
-            val activeId = preferences[ACTIVE_SERVER_ID_KEY]
-            if (previous.any { it.id == activeId } && replacements.none { it.id == activeId }) {
-                val nextActiveId = replacements.firstOrNull()?.id
-                if (nextActiveId == null) preferences.remove(ACTIVE_SERVER_ID_KEY)
-                else preferences[ACTIVE_SERVER_ID_KEY] = nextActiveId
+            if (preferences[ACTIVE_SERVER_ID_KEY] == id) {
+                if (updated.isEmpty()) preferences.remove(ACTIVE_SERVER_ID_KEY)
+                else preferences[ACTIVE_SERVER_ID_KEY] = updated.first().id
             }
         }
     }
 
-    suspend fun removeSubscriptionServers(subscriptionId: String) {
-        replaceSubscriptionServers(subscriptionId, emptyList())
+    internal fun replaceSubscriptionServers(preferences: MutablePreferences, subscriptionId: String, newServers: List<ServerConfig>) {
+        val current = decodeServers(preferences[SERVER_LIST_KEY].orEmpty())
+        val previous = current.filter { it.subscriptionId == subscriptionId }
+        val replacements = matchSubscriptionServers(previous, newServers, subscriptionId)
+        val updated = current.filterNot { it.subscriptionId == subscriptionId } + replacements
+        preferences[SERVER_LIST_KEY] = encodeServers(updated)
+
+        val activeId = preferences[ACTIVE_SERVER_ID_KEY]
+        if (previous.any { it.id == activeId } && replacements.none { it.id == activeId }) {
+            val nextActiveId = (replacements.firstOrNull() ?: updated.firstOrNull())?.id
+            if (nextActiveId == null) preferences.remove(ACTIVE_SERVER_ID_KEY)
+            else preferences[ACTIVE_SERVER_ID_KEY] = nextActiveId
+        } else if (activeId == null && replacements.isNotEmpty()) {
+            preferences[ACTIVE_SERVER_ID_KEY] = replacements.first().id
+        }
     }
 
     suspend fun setActiveServerId(id: String?) {

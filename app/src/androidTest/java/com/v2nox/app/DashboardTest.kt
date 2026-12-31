@@ -4,6 +4,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import com.v2nox.app.ui.components.LocalGlassRequested
+import com.v2nox.app.ui.components.LocalWallpaperScrim
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
@@ -79,5 +92,52 @@ class DashboardTest {
         assertTrue(refreshed)
         val row = compose.onNodeWithText("Сайты России").assertIsDisplayed().fetchSemanticsNode()
         assertTrue(row.boundsInRoot.bottom <= dock.boundsInRoot.top)
+    }
+}
+
+class StaticDashboardTest {
+    @get:Rule val compose = createComposeRule(object : MotionDurationScale {
+        override val scaleFactor = 0f
+    })
+
+    @Test
+    fun statusWrapsAndOnlyTheTitleIsLiveWithMotionDisabled() {
+        val scale = mutableStateOf(1f)
+        val state = mutableStateOf(VpnState.DISCONNECTED)
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, scale.value),
+                LocalGlassRequested provides true,
+                LocalWallpaperScrim provides 0.46f,
+            ) {
+                SolaceExpressiveTheme {
+                    Dashboard(
+                        state = MainUiState(vpnState = state.value, activeConfig = ServerConfig("1", "Test", "example.org", 443)),
+                        onToggle = {}, onServers = {}, onPing = {}, onRefreshActive = {}, onQuickSelect = {},
+                        onToggleRussiaRouting = {}, onOpenLogs = {}, onDismissError = {},
+                        modifier = Modifier.size(320.dp, 556.dp),
+                    )
+                }
+            }
+        }
+        val live = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        for (font in listOf(1f, 1.3f, 1.5f, 2f)) {
+            for ((vpn, title, action) in listOf(
+                Triple(VpnState.DISCONNECTED, "VPN отключён", "Подключить VPN"),
+                Triple(VpnState.CONNECTING, "Подключение…", "Отменить подключение"),
+                Triple(VpnState.CONNECTED, "VPN подключён", "Отключить VPN"),
+                Triple(VpnState.STOPPING, "Отключение…", "Отключить VPN"),
+            )) {
+                compose.runOnIdle { scale.value = font; state.value = vpn }
+                compose.onNodeWithContentDescription(action).performScrollTo().assertHeightIsAtLeast(48.dp)
+                val layouts = mutableListOf<TextLayoutResult>()
+                compose.onNodeWithText(title).performScrollTo().assertIsDisplayed().assert(live)
+                    .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertTrue(!layouts.single().hasVisualOverflow)
+                if (vpn == VpnState.CONNECTED) {
+                    compose.onNodeWithText("00:00:00").assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+                }
+            }
+        }
     }
 }

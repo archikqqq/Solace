@@ -58,7 +58,7 @@ import com.v2nox.app.ui.components.SegmentedListItem
 import com.v2nox.app.ui.components.SegmentedSectionHeader
 import com.v2nox.app.ui.components.SegmentedSwitchItem
 import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
-import com.v2nox.app.ui.components.frostedSurface
+import com.v2nox.app.ui.components.contentSurface
 import com.v2nox.app.ui.components.scrollBlurSource
 import kotlinx.coroutines.launch
 
@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 internal fun RoutingRulesScreen(
     settings: AppearanceSettings,
     repository: AppearanceRepository,
+    jsonManaged: Boolean,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -111,8 +112,9 @@ internal fun RoutingRulesScreen(
                     SegmentedColumn {
                         SegmentedSwitchItem(
                             headline = "Сайты России",
-                            supportingText = if (settings.routeRussiaDirect) "Напрямую, без VPN" else "Через VPN",
-                            checked = settings.routeRussiaDirect,
+                            enabled = !jsonManaged,
+                            supportingText = if (jsonManaged) "Маршрутизацией и DNS управляет JSON" else if (settings.routeRussiaDirect) "Напрямую, без VPN" else "Через VPN",
+                            checked = !jsonManaged && settings.routeRussiaDirect,
                             onCheckedChange = { enabled ->
                                 scope.launch { repository.setRouteRussiaDirect(enabled) }
                             },
@@ -150,6 +152,7 @@ internal fun RoutingRulesScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextField(
+                        enabled = !jsonManaged,
                         value = if (proxy) proxyRules else directRules,
                         onValueChange = { if (proxy) proxyRules = it else directRules = it },
                         label = { Text("Одна запись в строке") },
@@ -169,6 +172,7 @@ internal fun RoutingRulesScreen(
                     ) {
                         listOf("domain:gosuslugi.ru", "domain:sberbank.ru", "domain:vk.com", "192.168.0.0/16").forEach { preset ->
                             AssistChip(
+                                enabled = !jsonManaged,
                                 onClick = {
                                     if (!directRules.contains(preset)) directRules = (directRules.trimEnd() + "\n" + preset).trim()
                                 },
@@ -179,11 +183,11 @@ internal fun RoutingRulesScreen(
                     }
 
                     Button(
+                        enabled = !jsonManaged,
                         onClick = {
                             scope.launch {
-                                repository.setCustomDirectRules(directRules.trim())
-                                repository.setCustomProxyRules(proxyRules.trim())
-                                snackbar.showSnackbar("Правила сохранены и применятся при следующем подключении")
+                                repository.setCustomRules(directRules.trim(), proxyRules.trim())
+                                snackbar.showSnackbar("Правила сохранены")
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -196,7 +200,7 @@ internal fun RoutingRulesScreen(
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = Color.Transparent,
-                        modifier = Modifier.fillMaxWidth().frostedSurface(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer),
+                        modifier = Modifier.fillMaxWidth().contentSurface(RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainer),
                     ) {
                         Row(
                             modifier = Modifier.padding(14.dp),
@@ -205,7 +209,7 @@ internal fun RoutingRulesScreen(
                         ) {
                             Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
-                                text = "Переподключите VPN после изменения пользовательских правил.",
+                                text = if (jsonManaged) "Изменяйте правила в JSON профиля." else "При сохранении правил активный VPN обновится автоматически.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

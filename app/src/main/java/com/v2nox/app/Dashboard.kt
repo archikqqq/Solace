@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -38,10 +39,14 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Dns
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.NetworkCheck
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -54,15 +59,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.heightIn
+import com.v2nox.app.ui.components.LocalGlassRequested
+import com.v2nox.app.ui.components.LocalWallpaperScrim
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -74,14 +86,18 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import com.v2nox.app.ui.components.MorphingPolygonShape
+import com.v2nox.app.ui.components.LocalSolaceHaze
 import com.v2nox.app.ui.components.SegmentedColumn
 import com.v2nox.app.ui.components.SegmentedListItem
 import com.v2nox.app.ui.components.SegmentedSwitchItem
 import com.v2nox.app.ui.components.SolaceErrorBanner
-import com.v2nox.app.ui.components.frostedSurface
+import com.v2nox.app.ui.components.contentSurface
 import com.v2nox.app.ui.components.scrollBlurSource
 import com.v2nox.app.ui.components.segmentedItemShape
 import com.v2nox.app.ui.designsystem.tokens.LocalSolaceSpacing
@@ -102,16 +118,20 @@ internal fun Dashboard(
     onToggleRussiaRouting: (Boolean) -> Unit,
     onOpenLogs: () -> Unit,
     onDismissError: () -> Unit,
+    traffic: Flow<TransferRate> = emptyFlow(),
     modifier: Modifier = Modifier,
 ) {
     val connected = state.vpnState == VpnState.CONNECTED
-    val idle = state.vpnState == VpnState.DISCONNECTED
+    val idle = state.vpnState.idle
     val needsServer = idle && state.activeConfig == null
     val spacing = LocalSolaceSpacing.current
     val scheme = MaterialTheme.colorScheme
+    val glass = LocalGlassRequested.current
+    val showCapsule = glass && (connected || idle)
+    val protectStatus = LocalWallpaperScrim.current < 1f
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.TopCenter) {
-        val compact = maxHeight - LocalDockHeight.current < 660.dp
+        val compact = maxHeight - LocalDockHeight.current < 660.dp || (glass && LocalDensity.current.fontScale >= 1.5f)
         val showLeadingIcons = maxWidth.value >= 288f * LocalDensity.current.fontScale
         LazyColumn(
             modifier = Modifier.widthIn(max = 552.dp).fillMaxSize().scrollBlurSource(),
@@ -158,40 +178,63 @@ internal fun Dashboard(
                         modifier = Modifier.size(if (compact) 132.dp else 192.dp),
                     )
                     Column(
-                        modifier = Modifier.animateContentSize(SolaceMotion.defaultSpatialSpec(), alignment = Alignment.TopCenter),
+                        modifier = Modifier.animateContentSize(SolaceMotion.defaultSpatialSpec(), alignment = Alignment.TopCenter)
+                            .then(if (protectStatus && !showCapsule) Modifier
+                                .background(scheme.surface.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+                                .padding(horizontal = 20.dp, vertical = 12.dp) else Modifier),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(when {
+                            !glass -> 4.dp
+                            showCapsule -> 10.dp
+                            else -> 6.dp
+                        }),
                     ) {
                         Text(
-                            text = when (state.vpnState) {
-                                VpnState.CONNECTED -> "VPN подключён"
-                                VpnState.CONNECTING -> "Подключение…"
-                                VpnState.STOPPING -> "Отключение…"
-                                VpnState.DISCONNECTED -> "VPN отключён"
-                            },
+                            text = state.vpnState.label,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            style = if (compact) MaterialTheme.typography.headlineSmallEmphasized else MaterialTheme.typography.headlineLargeEmphasized,
+                            style = when {
+                                compact -> MaterialTheme.typography.headlineSmallEmphasized
+                                glass -> MaterialTheme.typography.headlineMediumEmphasized
+                                else -> MaterialTheme.typography.headlineLargeEmphasized
+                            }.let { style ->
+                                if (protectStatus && showCapsule) style.copy(
+                                    shadow = Shadow(scheme.surface, blurRadius = with(LocalDensity.current) { 3.dp.toPx() }),
+                                ) else style
+                            },
                             color = scheme.onSurface,
                             textAlign = TextAlign.Center,
                         )
-                        if (connected) SessionTimer(state.connectedSinceMs) else Text(
-                            text = when {
+                        if (connected) {
+                            SessionTimer(state.connectedSinceMs)
+                        } else {
+                            val hint = when {
                                 needsServer -> "Выберите профиль для подключения"
                                 idle -> "Нажмите, чтобы подключиться"
-                                state.vpnState == VpnState.CONNECTING -> "Нажмите, чтобы отменить"
+                                state.vpnState.cancellable -> "Нажмите, чтобы отменить"
                                 else -> "Завершаем соединение…"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
+                            }
+                            if (showCapsule) {
+                                StatusCapsule(
+                                    text = hint,
+                                    icon = if (needsServer) Icons.Rounded.Dns else Icons.Rounded.PowerSettingsNew,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            } else {
+                                Text(
+                                    text = hint,
+                                    style = if (glass) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                                    color = scheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+                        }
                     }
                 }
-                Box(Modifier.padding(top = spacing.cardGap)) { TelemetryRow(state, onPing) }
+                Box(Modifier.padding(top = spacing.cardGap)) { TelemetryRow(state, onPing, traffic) }
             }
             item {
                 SegmentedColumn {
-                    val server = state.activeConfig
+                    val server = state.displayedConfig
                     SegmentedListItem(
                         headline = server?.name ?: "Выбрать сервер",
                         supportingText = if (server == null) "Профили и подписки" else "${server.protocol} · ${server.address}",
@@ -222,8 +265,9 @@ internal fun Dashboard(
                     )
                     SegmentedSwitchItem(
                         headline = "Сайты России",
-                        supportingText = if (state.routeRussiaDirect) "Напрямую, без VPN" else "Через VPN",
-                        checked = state.routeRussiaDirect,
+                        enabled = !state.jsonManaged,
+                        supportingText = if (state.jsonManaged) "Маршрутизацией управляет JSON" else if (state.routeRussiaDirect) "Напрямую, без VPN" else "Через VPN",
+                        checked = !state.jsonManaged && state.routeRussiaDirect,
                         onCheckedChange = onToggleRussiaRouting,
                         index = 1,
                         count = 2,
@@ -261,7 +305,7 @@ private fun HeroMorphConnectButton(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val connected = state == VpnState.CONNECTED
-    val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
+    val busy = state.cancellable || state == VpnState.STOPPING
 
     val morph = remember {
         Morph(start = MaterialShapes.Circle, end = MaterialShapes.Cookie9Sided)
@@ -287,12 +331,14 @@ private fun HeroMorphConnectButton(
         label = "heroIconColor",
     )
     val buttonShape = remember(morph, morphProgress) { MorphingPolygonShape(morph, morphProgress) }
-    // Keep the last angle as the shape morphs back to a circle on disconnect.
+    val reduceMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
+    // Keep the last orientation while the cookie morphs back into a circle.
     val stoppedAngle = remember { mutableFloatStateOf(0f) }
-    val rotation = if (connected) {
+    val rotation = if (connected && !reduceMotion) {
         val start = stoppedAngle.floatValue % 360f
         val angle = rememberInfiniteTransition(label = "connectedButton").animateFloat(
-            initialValue = start, targetValue = start + 360f,
+            initialValue = start,
+            targetValue = start + 360f,
             animationSpec = infiniteRepeatable(tween(24_000, easing = LinearEasing)),
             label = "buttonRotation",
         )
@@ -318,7 +364,7 @@ private fun HeroMorphConnectButton(
             .semantics {
                 contentDescription = when {
                     needsServer -> "Выбрать профиль"
-                    state == VpnState.CONNECTING -> "Отменить подключение"
+                    state.cancellable -> "Отменить подключение"
                     connected || state == VpnState.STOPPING -> "Отключить VPN"
                     else -> "Подключить VPN"
                 }
@@ -329,13 +375,16 @@ private fun HeroMorphConnectButton(
             Box(Modifier.matchParentSize().background(cs.primaryContainer, buttonShape))
             Box(Modifier.matchParentSize().padding(12.dp).background(containerColor, buttonShape))
         }
-        if (busy) {
+        if (busy && reduceMotion) {
+            Icon(if (state.cancellable) Icons.Rounded.Close else Icons.Rounded.PowerSettingsNew,
+                null, Modifier.size(48.dp), tint = iconColor)
+        } else if (busy) {
             CircularProgressIndicator(
                 modifier = Modifier.size(68.dp),
                 color = iconColor,
                 trackColor = iconColor.copy(alpha = 0.22f),
             )
-            if (state == VpnState.CONNECTING) Icon(Icons.Rounded.Close, null, Modifier.size(34.dp), tint = iconColor)
+            if (state.cancellable) Icon(Icons.Rounded.Close, null, Modifier.size(34.dp), tint = iconColor)
         } else {
             Icon(
                 imageVector = Icons.Rounded.PowerSettingsNew,
@@ -357,17 +406,48 @@ private fun SessionTimer(start: Long?) {
             delay(1_000L)
         }
     }
-    Text(
-        text = formatDuration(((now - (start ?: now)) / 1_000L).coerceAtLeast(0)),
-        style = SolaceTypography.timer,
-        color = MaterialTheme.colorScheme.tertiary,
+    val duration = formatDuration(((now - (start ?: now)) / 1_000L).coerceAtLeast(0))
+    val scheme = MaterialTheme.colorScheme
+    if (!LocalGlassRequested.current) {
+        Text(duration, style = SolaceTypography.timer, color = scheme.tertiary)
+        return
+    }
+    StatusCapsule(
+        text = duration,
+        icon = Icons.Rounded.Schedule,
+        style = SolaceTypography.timer.copy(fontSize = 18.sp, lineHeight = 24.sp, letterSpacing = 0.6.sp),
     )
 }
 
 @Composable
-private fun TelemetryRow(state: MainUiState, onPing: () -> Unit) {
+private fun StatusCapsule(text: String, icon: ImageVector, style: TextStyle) {
+    val scheme = MaterialTheme.colorScheme
+    val tint = scheme.onSurface.copy(alpha = 0.15f).compositeOver(scheme.tertiary)
+    val fill = tint.copy(alpha = 0.06f).compositeOver(scheme.surfaceContainer)
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = Modifier
+            .background(fill.copy(alpha = if (LocalSolaceHaze.current == null) 1f else 0.92f), shape)
+            .border(Dp.Hairline, tint.copy(alpha = 0.26f), shape)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
+        Text(
+            text = text,
+            style = style,
+            color = tint,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun TelemetryRow(state: MainUiState, onPing: () -> Unit, traffic: Flow<TransferRate>) {
     val connected = state.vpnState == VpnState.CONNECTED
-    val activeId = state.activeConfig?.id
+    val rate = if (connected) traffic.collectAsStateWithLifecycle(TransferRate()).value else TransferRate()
+    val activeId = state.displayedConfig?.id
     val ping = activeId?.let { state.pingResults[it] }
     val pingDisplay = when {
         activeId != null && state.pingingServerId == activeId -> "Замер…"
@@ -377,6 +457,7 @@ private fun TelemetryRow(state: MainUiState, onPing: () -> Unit) {
         else -> "$ping мс"
     }
     val colors = MaterialTheme.colorScheme
+    val wallpaper = LocalWallpaperScrim.current < 1f
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked = maxWidth.value < 312f * LocalDensity.current.fontScale
         FlowRow(
@@ -389,8 +470,9 @@ private fun TelemetryRow(state: MainUiState, onPing: () -> Unit) {
                 val shape = if (stacked) segmentedItemShape(index, 3) else RoundedCornerShape(20.dp)
                 FlowRow(
                     modifier = Modifier.weight(1f)
-                        .frostedSurface(shape, colors.surfaceContainer)
+                        .contentSurface(shape, colors.surfaceContainer)
                         .then(action)
+                        .heightIn(min = 48.dp)
                         .semantics(mergeDescendants = true) {}
                         .padding(horizontal = if (stacked) 16.dp else 6.dp, vertical = 12.dp),
                     horizontalArrangement = if (stacked) Arrangement.SpaceBetween else Arrangement.Center,
@@ -405,13 +487,13 @@ private fun TelemetryRow(state: MainUiState, onPing: () -> Unit) {
                     Text(
                         text = value,
                         style = SolaceTypography.speed,
-                        color = if (index != 2) colors.onSurface else if (ping != null && ping < 0) colors.error else colors.primary,
+                        color = if (index != 2 || wallpaper) colors.onSurface else if (ping != null && ping < 0) colors.error else colors.primary,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
-            Metric(0, "Приём", Icons.Rounded.ArrowDownward, if (connected) formatSpeed(state.downloadBytesPerSec) else "—")
-            Metric(1, "Отдача", Icons.Rounded.ArrowUpward, if (connected) formatSpeed(state.uploadBytesPerSec) else "—")
+            Metric(0, "Приём", Icons.Rounded.ArrowDownward, if (connected) formatSpeed(rate.downloadBytesPerSec) else "—")
+            Metric(1, "Отдача", Icons.Rounded.ArrowUpward, if (connected) formatSpeed(rate.uploadBytesPerSec) else "—")
             Metric(2, "Пинг", Icons.Rounded.NetworkCheck, pingDisplay, Modifier.clickable(
                 enabled = activeId != null && state.pingingServerId == null,
                 role = Role.Button,

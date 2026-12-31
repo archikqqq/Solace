@@ -24,11 +24,11 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 class SubscriptionFetcher(
-    private val happSpoof: suspend () -> HappSpoof.Fingerprint?,
+    private val happSpoof: suspend (String) -> HappSpoof.Fingerprint?,
 ) {
     constructor(context: Context) : this(
         happSpoof = context.applicationContext.let { appContext ->
-            { HappSpoof.fingerprint(appContext) }
+            { host -> HappSpoof.fingerprint(appContext, host) }
         },
     )
 
@@ -72,7 +72,7 @@ class SubscriptionFetcher(
 
     internal suspend fun buildRequest(rawUrl: String): Request {
         val target = normalizeUrl(rawUrl).toHttpUrl()
-        val headers = HappSpoof.headers(happSpoof())
+        val headers = HappSpoof.headers(happSpoof(target.host))
         return try {
             Request.Builder().url(target).get().apply {
                 headers.forEach { (name, value) -> header(name, value) }
@@ -137,6 +137,17 @@ class SubscriptionFetcher(
                 .readTimeout(30, TimeUnit.SECONDS)
                 .callTimeout(45, TimeUnit.SECONDS)
                 .retryOnConnectionFailure(false)
+                // OkHttp otherwise forwards custom identifying headers across hosts.
+                .addNetworkInterceptor { chain ->
+                    val request = chain.request()
+                    val original = chain.call().request().url
+                    val safe = if (request.url.host == original.host) request else request.newBuilder().apply {
+                        listOf("x-hwid", "x-device-os", "x-ver-os", "x-device-model", "x-device-locale")
+                            .forEach { removeHeader(it) }
+                        header("User-Agent", HappSpoof.USER_AGENT)
+                    }.build()
+                    chain.proceed(safe)
+                }
                 .followRedirects(true)
                 .followSslRedirects(true)
                 .build()

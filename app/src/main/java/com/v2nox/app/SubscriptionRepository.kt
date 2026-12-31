@@ -16,6 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -31,9 +34,17 @@ class SubscriptionRepository(context: Context) {
     private val servers = ServerRepository(appContext)
     private val fetcher = SubscriptionFetcher(appContext)
 
-    val subscriptions: Flow<List<SubscriptionConfig>> = dataStore.data.map {
-        decodeSubscriptions(it[SUBSCRIPTION_LIST_KEY].orEmpty())
+    // Keep metadata, servers and selection in one DataStore transaction, including deletion.
+    private val profiles = appContext.serverPreferences
+    private suspend fun migrate() {
+        val legacy = dataStore.data.first()[SUBSCRIPTION_LIST_KEY] ?: return
+        profiles.edit { if (it[SUBSCRIPTION_LIST_KEY] == null) it[SUBSCRIPTION_LIST_KEY] = legacy }
+        dataStore.edit { it.remove(SUBSCRIPTION_LIST_KEY) }
     }
+
+    val subscriptions: Flow<List<SubscriptionConfig>> = profiles.data.onStart { migrate() }
+        .map { it[SUBSCRIPTION_LIST_KEY].orEmpty() }.distinctUntilChanged()
+        .map(::decodeSubscriptions).flowOn(Dispatchers.IO)
 
     val autoUpdateSettings = dataStore.data.map { preferences ->
         SubscriptionAutoUpdateSettings(
@@ -69,17 +80,16 @@ class SubscriptionRepository(context: Context) {
             resultOf {
                 val normalizedUrl = fetcher.normalizeUrl(url)
                 val response = fetchWithNestedExpansion(normalizedUrl)
-                val parsed = parseResponse(response)
+                val (parsed, warning) = parseResponse(response)
                 val now = System.currentTimeMillis()
                 val subscription = SubscriptionConfig(
                     id = UUID.randomUUID().toString(),
                     name = name?.trim()?.takeIf { it.isNotBlank() }
                         ?: response.metadata.title ?: fetcher.hostNameOf(normalizedUrl),
                     url = normalizedUrl,
-                ).withMetadata(response.metadata, now)
+                ).withMetadata(response.metadata, now).copy(lastError = warning)
                 lockFor(subscription.id).withLock {
-                    servers.replaceSubscriptionServers(subscription.id, parsed)
-                    save(subscription)
+                    save(subscription, parsed)
                 }
                 subscription
             }
@@ -92,18 +102,18 @@ class SubscriptionRepository(context: Context) {
                 val attemptAt = System.currentTimeMillis()
                 try {
                     val response = fetchWithNestedExpansion(current.url)
-                    val parsed = parseResponse(response)
+                    val (parsed, warning) = parseResponse(response)
                     val updated = current.withMetadata(response.metadata, attemptAt).copy(
                         name = response.metadata.title ?: current.name,
+                        lastError = warning,
                     )
-                    servers.replaceSubscriptionServers(id, parsed)
-                    save(updated)
+                    save(updated, parsed)
                     updated
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     save(current.copy(
                         lastUpdateAttempt = attemptAt,
-                        lastError = e.message ?: e.javaClass.simpleName,
+                        lastError = "Не удалось обновить подписку",
                     ))
                     throw e
                 }
@@ -114,8 +124,9 @@ class SubscriptionRepository(context: Context) {
     suspend fun remove(id: String) = withContext(Dispatchers.IO) {
         lockFor(id).withLock {
             WorkManager.getInstance(appContext).cancelUniqueWork(WORK_PREFIX + id)
-            servers.removeSubscriptionServers(id)
-            dataStore.edit { preferences ->
+            migrate()
+            profiles.edit { preferences ->
+                servers.replaceSubscriptionServers(preferences, id, emptyList())
                 preferences[SUBSCRIPTION_LIST_KEY] = encodeSubscriptions(
                     decodeSubscriptions(preferences[SUBSCRIPTION_LIST_KEY].orEmpty()).filterNot { it.id == id },
                 )
@@ -123,8 +134,10 @@ class SubscriptionRepository(context: Context) {
         }
     }
 
-    private suspend fun save(subscription: SubscriptionConfig) {
-        dataStore.edit { preferences ->
+    private suspend fun save(subscription: SubscriptionConfig, replacements: List<ServerConfig>? = null) {
+        migrate()
+        profiles.edit { preferences ->
+            if (replacements != null) servers.replaceSubscriptionServers(preferences, subscription.id, replacements)
             val current = decodeSubscriptions(preferences[SUBSCRIPTION_LIST_KEY].orEmpty()).toMutableList()
             val index = current.indexOfFirst { it.id == subscription.id }
             if (index >= 0) current[index] = subscription else current.add(subscription)
@@ -146,10 +159,11 @@ class SubscriptionRepository(context: Context) {
         }
     }
 
-    private fun parseResponse(response: SubscriptionFetcher.FetchResult): List<ServerConfig> {
-        val analysis = SubscriptionParser.analyze(response.preparedBody)
+    private fun parseResponse(response: SubscriptionFetcher.FetchResult): Pair<List<ServerConfig>, String?> {
+        var skipped = 0
+        val analysis = SubscriptionParser.analyze(response.preparedBody) { _, _ -> skipped++ }
         require(analysis.servers.isNotEmpty()) { analysis.failureMessage() }
-        return analysis.servers
+        return analysis.servers to if (skipped > 0) "Пропущено строк: $skipped" else null
     }
 
     private suspend fun scheduleAutoUpdates() {

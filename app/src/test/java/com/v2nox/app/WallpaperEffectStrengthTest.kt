@@ -55,6 +55,21 @@ class WallpaperEffectStrengthTest {
     }
 
     @Test
+    fun glassReducesTintAndScrimWithoutChangingBlurPresets() {
+        val presets = WallpaperEffectStrength.entries
+        assertEquals(listOf(0.04f, 0.06f, 0.08f), presets.map { it.tintAlpha(true) })
+        assertEquals(presets.map { it.tintAlpha }, presets.map { it.tintAlpha(false) })
+        assertEquals(0.46f, wallpaperScrim(0.42f, true), 0.001f)
+        assertEquals(0.60f, wallpaperScrim(0.42f, false), 0.001f)
+        assertEquals(0.80f, wallpaperScrim(0.95f, true), 0f)
+        assertEquals(0.88f, wallpaperScrim(0.95f, false), 0f)
+        for (preset in presets) {
+            assertEquals(3f, wallpaperBlurDp(true, true, preset.blurDp.toFloat()), 0f)
+            assertEquals(0f, wallpaperBlurDp(false, false, preset.blurDp.toFloat()), 0f)
+        }
+    }
+
+    @Test
     fun olderAndroidUsesDenserSurfaceOverlay() {
         val presets = WallpaperEffectStrength.entries
 

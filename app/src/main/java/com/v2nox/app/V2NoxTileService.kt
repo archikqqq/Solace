@@ -26,8 +26,8 @@ class V2NoxTileService : TileService() {
         super.onStartListening()
         listeningJob?.cancel()
         listeningJob = serviceScope.launch {
-            combine(VpnStateHolder.state, repository.servers, repository.activeServerId) { state, servers, activeId ->
-                tileModelFor(state, servers.firstOrNull { it.id == activeId }?.name)
+            combine(VpnStateHolder.status, repository.activeServer) { status, selected ->
+                tileModelFor(status.state, (status.connected ?: selected)?.name)
             }.collect { model ->
                 val tile = qsTile ?: return@collect
                 tile.label = getString(R.string.tile_label)
@@ -49,29 +49,15 @@ class V2NoxTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        when (VpnStateHolder.state.value) {
-            VpnState.CONNECTED, VpnState.CONNECTING -> stopVpn()
-            VpnState.STOPPING -> Unit
-            VpnState.DISCONNECTED -> serviceScope.launch {
-                val server = combine(repository.servers, repository.activeServerId) { servers, activeId ->
-                    servers.firstOrNull { it.id == activeId }
-                }.first()
-                // State can change while the selected server is being read.
-                when (VpnStateHolder.state.value) {
-                    VpnState.CONNECTED, VpnState.CONNECTING -> stopVpn()
-                    VpnState.STOPPING -> Unit
-                    VpnState.DISCONNECTED -> {
-                        if (VpnService.prepare(this@V2NoxTileService) != null || server == null) {
-                            openApp()
-                        } else {
-                            ContextCompat.startForegroundService(
-                                this@V2NoxTileService,
-                                Intent(this@V2NoxTileService, V2NoxVpnService::class.java)
-                                    .setAction(V2NoxVpnService.ACTION_START),
-                            )
-                        }
-                    }
-                }
+        serviceScope.launch {
+            val server = repository.activeServer.first()
+            val state = VpnStateHolder.state
+            when {
+                state == VpnState.STOPPING -> Unit
+                !state.idle -> stopVpn()
+                VpnService.prepare(this@V2NoxTileService) != null || server == null -> openApp()
+                else -> ContextCompat.startForegroundService(this@V2NoxTileService,
+                    Intent(this@V2NoxTileService, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_START))
             }
         }
     }

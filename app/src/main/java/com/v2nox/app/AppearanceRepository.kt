@@ -127,12 +127,11 @@ internal class AppearanceRepository(context: Context) {
         dataStore.edit { it[WALLPAPER_DIM_OVERRIDE] = dimAlpha.coerceIn(0.10f, 0.90f) }
     }
 
-    suspend fun setCustomDirectRules(rules: String) {
-        dataStore.edit { it[CUSTOM_DIRECT_RULES] = rules }
-    }
-
-    suspend fun setCustomProxyRules(rules: String) {
-        dataStore.edit { it[CUSTOM_PROXY_RULES] = rules }
+    suspend fun setCustomRules(direct: String, proxy: String) {
+        dataStore.edit {
+            it[CUSTOM_DIRECT_RULES] = direct
+            it[CUSTOM_PROXY_RULES] = proxy
+        }
     }
 
     suspend fun setSplitTunnelEnabled(enabled: Boolean) {

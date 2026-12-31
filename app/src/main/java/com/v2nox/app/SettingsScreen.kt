@@ -48,6 +48,7 @@ internal fun SettingsScreen(
     settings: AppearanceSettings,
     repository: AppearanceRepository,
     subscriptions: SubscriptionRepository,
+    jsonManaged: Boolean,
     onRouting: () -> Unit = {},
     onSplitTunneling: () -> Unit = {},
     onLogs: () -> Unit = {},
@@ -274,7 +275,7 @@ internal fun SettingsScreen(
             }
             item {
                 ExpressiveListPreferenceRow(
-                    title = "Уровень журнала Xray", value = settings.xrayLogLevel,
+                    title = "Уровень журнала Xray", value = if (jsonManaged) "Задан в JSON" else settings.xrayLogLevel, enabled = !jsonManaged,
                     options = listOf("none", "error", "warning", "info", "debug"),
                     onSelect = { save { repository.setXrayLogLevel(it) } },
                     shape = groupedShape(1, 4),
@@ -402,11 +403,12 @@ private fun ExpressiveListPreferenceRow(
     title: String,
     value: String,
     options: List<String>,
+    enabled: Boolean = true,
     onSelect: (String) -> Unit,
     shape: androidx.compose.ui.graphics.Shape,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    ExpressiveCard(shape = shape, onClick = { expanded = true }) {
+    ExpressiveCard(shape = shape, onClick = if (enabled) ({ expanded = true }) else null) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(value, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)

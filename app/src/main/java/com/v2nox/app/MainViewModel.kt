@@ -1,18 +1,22 @@
 package com.v2nox.app
 
 import android.app.Application
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.ServiceConnection
 import android.net.TrafficStats
 import android.net.VpnService
-import android.os.IBinder
 import android.os.Process
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,10 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 data class MainUiState(
@@ -45,10 +46,18 @@ data class MainUiState(
     val splitTunnelEnabled: Boolean = false,
     val splitTunnelCount: Int = 0,
     val connectedSinceMs: Long? = null,
+    val connectedConfig: ServerConfig? = null,
+    val pendingServerId: String? = null,
+) {
+    val selectedServerId get() = activeConfig?.id
+    val connectedServerId get() = connectedConfig?.id
+    val displayedConfig get() = connectedConfig ?: activeConfig
+    val jsonManaged get() = activeConfig?.fullConfigJson != null
+}
+
+data class TransferRate(
     val downloadBytesPerSec: Long = 0L,
     val uploadBytesPerSec: Long = 0L,
-    val sessionDownloadBytes: Long = 0L,
-    val sessionUploadBytes: Long = 0L,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -64,26 +73,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val mutableRefreshMessages = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val refreshMessages = mutableRefreshMessages.asSharedFlow()
 
-    private val boundService = MutableStateFlow<V2NoxVpnService?>(null)
-    private val service: V2NoxVpnService? get() = boundService.value
-    private var boundContext: Context? = null
-    private var pendingConfig: ServerConfig? = null
-    private var trafficJob: Job? = null
+    private var pingJob: Job? = null
 
     init {
         viewModelScope.launch {
-            VpnStateHolder.state.collect { state ->
-                mutableUiState.value = mutableUiState.value.copy(vpnState = state)
-                if (state == VpnState.CONNECTED) {
-                    startTrafficMonitor()
-                } else {
-                    stopTrafficMonitor()
+            VpnStateHolder.status.collect { status ->
+                mutableUiState.value = mutableUiState.value.copy(
+                    vpnState = status.state, connectedConfig = status.connected,
+                    connectedSinceMs = status.sinceMs, pendingServerId = status.pendingServerId,
+                )
+            }
+        }
+        viewModelScope.launch {
+            ServerRepository.lastPing.collect { sample ->
+                val (server, latency) = sample ?: return@collect
+                val current = uiState.value
+                if (current.savedConfigs.any { it.id == server.id && it.hasSameTunnelConfig(server) }) {
+                    mutableUiState.value = current.copy(pingResults = current.pingResults + (server.id to latency))
                 }
             }
         }
         viewModelScope.launch {
-            VpnStateHolder.connectedSinceMs.collect { since ->
-                mutableUiState.value = mutableUiState.value.copy(connectedSinceMs = since)
+            VpnStateHolder.error.collect { message ->
+                if (message != null) mutableUiState.value = mutableUiState.value.copy(errorMessage = message)
             }
         }
         viewModelScope.launch {
@@ -121,61 +133,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun startTrafficMonitor() {
-        if (trafficJob?.isActive == true) return
-        trafficJob = viewModelScope.launch {
-            val uid = Process.myUid()
-            var baseRx = TrafficStats.getUidRxBytes(uid).takeIf { it >= 0 } ?: 0L
-            var baseTx = TrafficStats.getUidTxBytes(uid).takeIf { it >= 0 } ?: 0L
-            var prevRx = baseRx
-            var prevTx = baseTx
-            while (isActive) {
-                delay(1_000L)
-                val nowRx = TrafficStats.getUidRxBytes(uid).takeIf { it >= 0 } ?: prevRx
-                val nowTx = TrafficStats.getUidTxBytes(uid).takeIf { it >= 0 } ?: prevTx
-                val downSpeed = (nowRx - prevRx).coerceAtLeast(0L)
-                val upSpeed = (nowTx - prevTx).coerceAtLeast(0L)
-                prevRx = nowRx
-                prevTx = nowTx
-                mutableUiState.value = mutableUiState.value.copy(
-                    downloadBytesPerSec = downSpeed,
-                    uploadBytesPerSec = upSpeed,
-                    sessionDownloadBytes = (nowRx - baseRx).coerceAtLeast(0L),
-                    sessionUploadBytes = (nowTx - baseTx).coerceAtLeast(0L),
-                )
-            }
+    // A cold flow: only the visible, connected Dashboard samples the counters.
+    val traffic = flow {
+        val uid = Process.myUid()
+        var rx = TrafficStats.getUidRxBytes(uid)
+        var tx = TrafficStats.getUidTxBytes(uid)
+        while (true) {
+            delay(1_000)
+            val nextRx = TrafficStats.getUidRxBytes(uid)
+            val nextTx = TrafficStats.getUidTxBytes(uid)
+            emit(TransferRate((nextRx - rx).coerceAtLeast(0), (nextTx - tx).coerceAtLeast(0)))
+            rx = nextRx
+            tx = nextTx
         }
-    }
-
-    private fun stopTrafficMonitor() {
-        trafficJob?.cancel()
-        trafficJob = null
-        mutableUiState.value = mutableUiState.value.copy(
-            downloadBytesPerSec = 0L,
-            uploadBytesPerSec = 0L,
-            sessionDownloadBytes = 0L,
-            sessionUploadBytes = 0L,
-        )
-    }
-
-    private val connection = object : ServiceConnection {
-        override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-            val instance = (binder as? V2NoxVpnService.LocalBinder)?.service ?: return
-            boundService.value = instance
-            viewModelScope.launch {
-                instance.state.collect { value -> mutableUiState.value = mutableUiState.value.copy(vpnState = value) }
-            }
-            viewModelScope.launch {
-                instance.error.collect { message ->
-                    mutableUiState.value = mutableUiState.value.copy(errorMessage = message)
-                }
-            }
-            pendingConfig?.also { pendingConfig = null; instance.startVpn(it) }
-        }
-        override fun onServiceDisconnected(name: ComponentName?) { boundService.value = null }
-    }
+    }.flowOn(Dispatchers.IO)
 
     fun dismissError() {
+        VpnStateHolder.error.value = null
         mutableUiState.value = mutableUiState.value.copy(errorMessage = null)
     }
 
@@ -218,10 +192,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         errorMessage = null,
                     )
                     viewModelScope.launch {
-                        added.forEach { serverRepository.saveServer(it) }
-                        if (shouldActivate && serverRepository.activeServerId.first() == null) {
-                            serverRepository.setActiveServerId(added.first().id)
-                        }
+                        serverRepository.saveServers(added, selectFirst = shouldActivate)
                     }
                 }
             }
@@ -234,11 +205,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val subscription = subscriptionRepository.add(url).getOrThrow()
-                if (serverRepository.activeServerId.first() == null) {
-                    serverRepository.servers.first().firstOrNull { it.subscriptionId == subscription.id }?.let {
-                        serverRepository.setActiveServerId(it.id)
-                    }
-                }
+                subscription.lastError?.let { mutableRefreshMessages.tryEmit(it) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 mutableUiState.value = mutableUiState.value.copy(
@@ -252,7 +219,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshActiveConfig() {
         val state = mutableUiState.value
-        val config = state.activeConfig ?: return
+        val config = state.displayedConfig ?: return
         if (state.isRefreshingActive || state.isRefreshingAll || state.refreshingSubscriptionId != null ||
             state.pingingServerId != null
         ) return
@@ -265,22 +232,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val message = if (subscriptionId != null) {
-                    subscriptionRepository.update(subscriptionId).getOrThrow()
+                    val updated = subscriptionRepository.update(subscriptionId).getOrThrow()
                     val count = serverRepository.servers.first().count { it.subscriptionId == subscriptionId }
-                    "Подписка обновлена · серверов: $count"
+                    updated.lastError ?: "Подписка обновлена · серверов: $count"
                 } else {
-                    val runningService = service ?: if (ActiveProxyLatency.isActive(config.id)) {
-                        bindVpnService(getApplication<Application>())
-                        withTimeoutOrNull(1_500) { boundService.filterNotNull().first() }
-                    } else null
-                    val matchesTunnel = runningService?.reloadStandaloneIfChanged(config.id)
-                        ?: ActiveProxyLatency.isActive(config.id)
-                    val result = if (matchesTunnel) serverRepository.measurePing(config)
-                    else measureTcpLatency(config)
-                    val current = mutableUiState.value
-                    if (current.savedConfigs.any { it.id == config.id && it.hasSameTunnelConfig(config) }) {
-                        mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
-                    }
+                    val result = measure(config)
                     if (result >= 0) "Сервер отвечает · $result мс" else "Сервер недоступен"
                 }
                 mutableRefreshMessages.tryEmit(message)
@@ -304,7 +260,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableUiState.value = mutableUiState.value.copy(refreshingSubscriptionId = id, errorMessage = null)
         viewModelScope.launch {
             try {
-                subscriptionRepository.update(id).getOrThrow()
+                subscriptionRepository.update(id).getOrThrow().lastError?.let { mutableRefreshMessages.tryEmit(it) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 mutableUiState.value = mutableUiState.value.copy(
@@ -322,10 +278,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableUiState.value = mutableUiState.value.copy(isRefreshingAll = true, errorMessage = null)
         viewModelScope.launch {
             try {
+                var failed = 0
+                var partial = 0
                 for (sub in subs) {
                     mutableUiState.value = mutableUiState.value.copy(refreshingSubscriptionId = sub.id)
                     subscriptionRepository.update(sub.id)
+                        .onFailure { failed++ }.onSuccess { if (it.lastError != null) partial++ }
                 }
+                mutableRefreshMessages.tryEmit("Обновлено: ${subs.size - failed} из ${subs.size} · частично: $partial · ошибок: $failed")
             } finally {
                 mutableUiState.value = mutableUiState.value.copy(
                     refreshingSubscriptionId = null,
@@ -363,57 +323,56 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { serverRepository.saveServer(updated) }
     }
 
-    fun pingServer(config: ServerConfig) {
-        val state = mutableUiState.value
-        if (state.pingingServerId != null) return
-        mutableUiState.value = state.copy(pingingServerId = config.id)
-        viewModelScope.launch {
+    fun pingServer(config: ServerConfig) = ping(listOf(config))
+    fun pingAllServers() = ping(uiState.value.savedConfigs)
+
+    private fun ping(configs: List<ServerConfig>) {
+        if (configs.isEmpty() || uiState.value.isRefreshingActive) return
+        pingJob?.cancel()
+        pingJob = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
-                val result = if (state.vpnState == VpnState.CONNECTED && state.activeConfig?.id == config.id) {
-                    serverRepository.measurePing(config)
-                } else {
-                    measureTcpLatency(config)
-                }
-                val current = mutableUiState.value
-                if (current.savedConfigs.any { it.id == config.id && it.hasSameTunnelConfig(config) }) {
-                    mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
+                mutableUiState.value = uiState.value.copy(pingingServerId = configs.first().id)
+                val queue = configs.iterator()
+                coroutineScope {
+                    repeat(minOf(configs.size, 4)) {
+                        launch {
+                            // Workers share the Main dispatcher only for the iterator and UI updates.
+                            while (queue.hasNext()) {
+                                ensureActive()
+                                measure(queue.next())
+                            }
+                        }
+                    }
                 }
             } finally {
-                mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
+                if (pingJob === coroutineContext[Job]) mutableUiState.value = uiState.value.copy(pingingServerId = null)
             }
         }
+        pingJob?.start()
     }
 
-    fun pingAllServers() {
-        val state = mutableUiState.value
-        if (state.savedConfigs.isEmpty() || state.pingingServerId != null) return
-        viewModelScope.launch {
-            for (config in state.savedConfigs) {
-                mutableUiState.value = mutableUiState.value.copy(pingingServerId = config.id)
-                val result = if (mutableUiState.value.vpnState == VpnState.CONNECTED &&
-                    mutableUiState.value.activeConfig?.id == config.id
-                ) {
-                    serverRepository.measurePing(config)
-                } else {
-                    measureTcpLatency(config)
-                }
-                val current = mutableUiState.value
-                if (current.savedConfigs.any { it.id == config.id && it.hasSameTunnelConfig(config) }) {
-                    mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
-                }
-            }
-            mutableUiState.value = mutableUiState.value.copy(pingingServerId = null)
+    private suspend fun measure(config: ServerConfig): Long {
+        val result = if (ActiveProxyLatency.isActive(config.id)) serverRepository.measurePing(config)
+            else measureTcpLatency(config)
+        currentCoroutineContext().ensureActive()
+        val current = uiState.value
+        if (current.savedConfigs.any { it.id == config.id && it.hasSameTunnelConfig(config) }) {
+            mutableUiState.value = current.copy(pingResults = current.pingResults + (config.id to result))
         }
+        return result
     }
 
     private suspend fun measureTcpLatency(config: ServerConfig): Long = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val started = System.nanoTime()
         runCatching {
-            java.net.Socket().use { socket ->
+            cancellableSocket { socket ->
                 socket.connect(java.net.InetSocketAddress(config.address, config.port), 3_000)
             }
             ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
-        }.getOrDefault(-1L).also { serverRepository.recordPing(config, it) }
+        }.getOrDefault(-1L).also {
+            currentCoroutineContext().ensureActive()
+            serverRepository.recordPing(config, it)
+        }
     }
 
     fun renameConfig(config: ServerConfig, name: String) {
@@ -434,23 +393,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mutableUiState.value = current.copy(savedConfigs = updated, activeConfig = if (current.activeConfig?.id == config.id) updated.firstOrNull() else current.activeConfig)
         viewModelScope.launch {
             serverRepository.removeServer(config.id)
-            if (current.activeConfig?.id == config.id) {
-                serverRepository.setActiveServerId(updated.firstOrNull()?.id)
-            }
         }
     }
 
     fun toggleVpn(context: Context) {
         val state = mutableUiState.value
-        if (state.vpnState == VpnState.CONNECTED || state.vpnState == VpnState.CONNECTING) {
-            if (service != null) service?.stopVpn() else context.startService(Intent(context, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_STOP))
+        if (state.vpnState == VpnState.STOPPING) return
+        if (!state.vpnState.idle) {
+            context.startService(Intent(context, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_STOP))
             return
         }
-        val config = state.activeConfig ?: run {
+        if (state.activeConfig == null) {
             mutableUiState.value = state.copy(errorMessage = "Сначала выберите сервер")
             return
         }
-        pendingConfig = config
         val permissionIntent = VpnService.prepare(context)
         if (permissionIntent != null) mutablePermissionRequests.tryEmit(permissionIntent)
         else onVpnPermissionResult(context, granted = true)
@@ -458,29 +414,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onVpnPermissionResult(context: Context, granted: Boolean) {
         if (!granted) {
-            pendingConfig = null
             mutableUiState.value = mutableUiState.value.copy(errorMessage = "Разрешение VPN не предоставлено")
             return
         }
-        val intent = Intent(context, V2NoxVpnService::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-        val running = service
-        if (running == null) bindVpnService(context)
-        else pendingConfig?.also { running.startVpn(it); pendingConfig = null }
-    }
-
-    private fun bindVpnService(context: Context) {
-        if (boundContext != null) return
-        val app = context.applicationContext
-        if (app.bindService(Intent(app, V2NoxVpnService::class.java), connection, Context.BIND_AUTO_CREATE)) {
-            boundContext = app
-        }
-    }
-
-    override fun onCleared() {
-        boundContext?.unbindService(connection)
-        boundContext = null
-        super.onCleared()
+        context.startForegroundService(Intent(context, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_START))
     }
 }
 

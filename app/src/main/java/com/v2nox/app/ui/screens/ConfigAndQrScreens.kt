@@ -218,32 +218,16 @@ internal fun ConfigEditorScreen(
                                     return@Button
                                 }
                                 if (isRawJsonMode) {
-                                    val parsed = runCatching { RawConfigParser.parse(payload) }.getOrNull()
-                                    if (parsed != null && parsed.isNotEmpty()) {
-                                        val first = parsed.first()
-                                        onSave(
-                                            config.copy(
-                                                name = trimmedName,
-                                                address = first.address,
-                                                port = first.port,
-                                                protocol = first.protocol,
-                                                security = first.security,
-                                                outboundJson = first.outboundJson,
-                                                fullConfigJson = first.fullConfigJson,
-                                            ),
-                                        )
-                                        onBack()
-                                    } else {
-                                        val validJson = runCatching { org.json.JSONObject(payload) }.isSuccess
-                                        if (!validJson) {
-                                            error = "Некорректный JSON конфигурации"
+                                    val input = payload
+                                    scope.launch {
+                                        val parsed = withContext(Dispatchers.Default) {
+                                            runCatching { RawConfigParser.singleProfile(input) }.getOrNull()
+                                        }
+                                        if (input != payload) return@launch
+                                        if (parsed == null) {
+                                            error = "Проверьте JSON, сервер и локальные входящие подключения"
                                         } else {
-                                            val updated = if (config.fullConfigJson != null) {
-                                                config.copy(name = trimmedName, fullConfigJson = payload)
-                                            } else {
-                                                config.copy(name = trimmedName, outboundJson = payload)
-                                            }
-                                            onSave(updated)
+                                            onSave(parsed.copy(id = config.id, subscriptionId = config.subscriptionId, name = trimmedName))
                                             onBack()
                                         }
                                     }

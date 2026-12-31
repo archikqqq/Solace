@@ -14,10 +14,12 @@ class SolaceApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        SolaceLogBuffer.initialize(this)
+        widgetScope.launch { SolaceLogBuffer.previousExit(this@SolaceApplication) }
         widgetScope.launch { SubscriptionRepository(this@SolaceApplication).restoreAutoUpdates() }
         val repository = ServerRepository(this)
         widgetScope.launch {
-            combine(VpnStateHolder.state, repository.activeServer, ServerRepository.lastPing) { state, server, ping ->
+            combine(VpnStateHolder.status, repository.activeServer, ServerRepository.lastPing) { state, server, ping ->
                 Triple(state, server, ping?.takeIf { it.first.id == server?.id }?.second)
             }.distinctUntilChanged().collect {
                 SolaceWidgetProvider.requestRefresh(this@SolaceApplication)

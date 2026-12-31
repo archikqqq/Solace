@@ -102,8 +102,12 @@ fun SegmentedSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.labelLargeEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.semantics { heading() },
+            color = if (LocalWallpaperScrim.current < 1f) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
+            modifier = Modifier
+                .then(if (LocalWallpaperScrim.current < 1f) Modifier
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp) else Modifier)
+                .semantics { heading() },
         )
         if (action != null) action()
     }
@@ -178,7 +182,7 @@ fun SegmentedListItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .frostedSurface(shape, animatedBg)
+            .contentSurface(shape, animatedBg, selected)
             .then(clickMod)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -198,7 +202,7 @@ fun SegmentedListItem(
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(if (LocalSolaceHaze.current != null) 4.dp else 2.dp),
         ) {
             Text(
                 text = headline,
@@ -265,7 +269,7 @@ fun SegmentedSwitchItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .frostedSurface(shape, cs.surfaceContainer)
+            .contentSurface(shape, cs.surfaceContainer)
             .toggleable(
                 value = checked,
                 interactionSource = interactionSource,
@@ -292,7 +296,7 @@ fun SegmentedSwitchItem(
             }
             Spacer(Modifier.width(14.dp))
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (LocalSolaceHaze.current != null) 4.dp else 2.dp)) {
             Text(
                 text = headline,
                 style = MaterialTheme.typography.titleMedium,

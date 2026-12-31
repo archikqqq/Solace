@@ -19,8 +19,6 @@ object HappSpoof {
     const val USER_AGENT = "V2Nox/1.0 (Android) v2rayNG/1.10"
 
     private val enabledKey = booleanPreferencesKey("happ_spoof")
-    private val userIdKey = stringPreferencesKey("user_id")
-    private val hwidKey = stringPreferencesKey("hwid")
     private val rng = SecureRandom()
 
     data class Fingerprint(
@@ -48,10 +46,13 @@ object HappSpoof {
         context.applicationContext.subscriptionPreferences.edit { it[enabledKey] = enabled }
     }
 
-    suspend fun fingerprint(context: Context): Fingerprint? {
+    suspend fun fingerprint(context: Context, provider: String): Fingerprint? {
+        val scope = provider.lowercase(Locale.ROOT)
+        val userIdKey = stringPreferencesKey("user_id_$scope")
+        val hwidKey = stringPreferencesKey("hwid_$scope")
         // One transaction prevents concurrent fetches from generating different identities.
         val preferences = context.applicationContext.subscriptionPreferences.edit {
-            if (it[enabledKey] == null) it[enabledKey] = true
+            if (it[enabledKey] == false) return@edit
             if (it[userIdKey].isNullOrBlank()) it[userIdKey] = randomUserId()
             if (it[hwidKey].isNullOrBlank()) it[hwidKey] = randomHwid()
         }

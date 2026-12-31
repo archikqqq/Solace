@@ -27,3 +27,12 @@ _ref/
 .env
 .env.*
 !.env.example
+
+# Local diagnostics and working files
+/.codex-attachments/
+/Solace-*-report.pdf
+REPORT.md
+*.log
+*.patch
+*.diff
+*.tmp

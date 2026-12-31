@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.MaterialTheme.typography
-import com.v2nox.app.ui.components.frostedSurface
+import com.v2nox.app.ui.components.contentSurface
 import com.v2nox.app.ui.components.horizontalSegmentedItemShape
 
 // ---------------------------------------------------------------------------
@@ -237,7 +237,7 @@ fun ExpressiveButtonGroup(
                     .weight(1f)
                     .fillMaxHeight()
                     .scale(pressScale)
-                    .frostedSurface(shape, bg)
+                    .contentSurface(shape, bg)
                     .selectable(
                         selected = selected,
                         enabled = enabled,
@@ -306,7 +306,7 @@ fun ExpressiveCard(
     Column(
         modifier = modifier
             .scale(scale)
-            .frostedSurface(shape ?: groupedShape(0, 1), containerColor)
+            .contentSurface(shape ?: groupedShape(0, 1), containerColor)
             .then(clickModifier)
             .padding(contentPadding),
         content = content
@@ -342,7 +342,7 @@ fun ExpressiveSwitchRow(
         modifier = modifier
             .fillMaxWidth()
             .scale(scale)
-            .frostedSurface(shape, cs.surfaceContainer)
+            .contentSurface(shape, cs.surfaceContainer)
             .toggleable(
                 value = checked,
                 interactionSource = source,

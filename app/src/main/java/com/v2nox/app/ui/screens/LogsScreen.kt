@@ -54,6 +54,10 @@ import com.v2nox.app.ExpressiveButtonGroup
 import com.v2nox.app.FloatingDockContentPadding
 import com.v2nox.app.LocalDockHeight
 import com.v2nox.app.SolaceLogBuffer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.v2nox.app.ui.components.SolaceEmptyState
 import com.v2nox.app.ui.components.SolaceMediumFlexibleTopAppBar
 import com.v2nox.app.ui.components.scrollBlurSource
@@ -74,6 +78,17 @@ internal fun LogsScreen(
     val snackbar = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val allEntries by SolaceLogBuffer.entries.collectAsStateWithLifecycle()
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        if (uri != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val snapshot = SolaceLogBuffer.snapshot()
+                    checkNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(snapshot) }
+                }.isSuccess
+            }
+            snackbar.showSnackbar(if (ok) "Журнал сохранён" else "Не удалось сохранить журнал")
+        }
+    }
     var filterMode by rememberSaveable { mutableIntStateOf(0) } // 0=All, 1=Errors, 2=Xray
 
     val filtered by remember(allEntries, filterMode) {
@@ -103,13 +118,17 @@ internal fun LogsScreen(
                             Icon(Icons.Rounded.MoreVert, "Действия с журналом")
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("Копировать журнал") }, onClick = {
+                            DropdownMenuItem(text = { Text("Экспортировать весь журнал") }, onClick = {
+                                menu = false
+                                export.launch("Solace-diagnostics.txt")
+                            })
+                            DropdownMenuItem(text = { Text("Копировать последние записи") }, onClick = {
                                 menu = false
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 cm.setPrimaryClip(ClipData.newPlainText("Solace Logs", SolaceLogBuffer.dumpText()))
                                 scope.launch { snackbar.showSnackbar("Журнал скопирован") }
                             })
-                            DropdownMenuItem(text = { Text("Поделиться журналом") }, onClick = {
+                            DropdownMenuItem(text = { Text("Поделиться последними записями") }, onClick = {
                                 menu = false
                                 val share = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -120,8 +139,10 @@ internal fun LogsScreen(
                             })
                             DropdownMenuItem(text = { Text("Очистить журнал", color = MaterialTheme.colorScheme.error) }, onClick = {
                                 menu = false
-                                SolaceLogBuffer.clear()
-                                scope.launch { snackbar.showSnackbar("Журнал очищен") }
+                                scope.launch {
+                                    withContext(Dispatchers.IO) { SolaceLogBuffer.clear() }
+                                    snackbar.showSnackbar("Журнал очищен")
+                                }
                             })
                         }
                     }

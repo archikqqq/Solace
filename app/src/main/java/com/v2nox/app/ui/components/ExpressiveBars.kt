@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.zIndex
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -313,13 +312,12 @@ fun SolaceMediumFlexibleTopAppBar(
         },
         actions = actions,
         windowInsets = WindowInsets(0, 0, 0, 0),
-        colors = if (LocalSolaceHaze.current != null) TopAppBarDefaults.topAppBarColors(
+        colors = if (LocalGlassRequested.current) TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
             scrolledContainerColor = Color.Transparent,
         ) else colors,
         scrollBehavior = scrollBehavior,
-        modifier = if (LocalSolaceHaze.current != null) modifier.zIndex(1f)
-            .glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh) else modifier,
+        modifier = if (LocalGlassRequested.current) modifier.zIndex(1f).topBarGlass() else modifier,
     )
 }
 
@@ -353,13 +351,12 @@ fun SolaceLargeFlexibleTopAppBar(
         },
         actions = actions,
         windowInsets = WindowInsets(0, 0, 0, 0),
-        colors = if (LocalSolaceHaze.current != null) TopAppBarDefaults.topAppBarColors(
+        colors = if (LocalGlassRequested.current) TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,
             scrolledContainerColor = Color.Transparent,
         ) else colors,
         scrollBehavior = scrollBehavior,
-        modifier = if (LocalSolaceHaze.current != null) modifier.zIndex(1f)
-            .glassOverlay(RectangleShape, MaterialTheme.colorScheme.surfaceContainerHigh) else modifier,
+        modifier = if (LocalGlassRequested.current) modifier.zIndex(1f).topBarGlass() else modifier,
     )
 }
 

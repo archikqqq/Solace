@@ -91,7 +91,7 @@ import com.v2nox.app.ui.components.SolaceErrorBanner
 import com.v2nox.app.ui.components.SolaceLoadingState
 import com.v2nox.app.ui.components.SolaceRootBar
 import com.v2nox.app.ui.components.SolaceSearchField
-import com.v2nox.app.ui.components.glassOverlay
+import com.v2nox.app.ui.components.modalGlass
 import com.v2nox.app.ui.components.scrollBlurSource
 import com.v2nox.app.ui.components.segmentedItemShape
 import com.v2nox.app.ui.theme.SolaceMotion
@@ -619,8 +619,8 @@ private fun ImportProfileSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = if (LocalSolaceHaze.current == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.glassOverlay(
-            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.modalGlass(
+            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ),
     ) {
         Column(
@@ -723,8 +723,8 @@ private fun RenameProfileSheet(config: ServerConfig, onDismiss: () -> Unit, onSa
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = if (LocalSolaceHaze.current == null) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
-        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.glassOverlay(
-            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = if (LocalSolaceHaze.current == null) Modifier else Modifier.modalGlass(
+            RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         ),
     ) {
         Column(

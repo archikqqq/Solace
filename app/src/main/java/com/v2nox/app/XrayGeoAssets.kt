@@ -11,9 +11,19 @@ import java.nio.file.Files
 import java.util.Locale
 
 internal object XrayGeoAssets {
+    private var cached: Pair<String, File>? = null
+
+    @Synchronized
     fun prepare(context: Context, config: String): File? {
         val files = references(JSONObject(config))
         if (files.isEmpty()) return null
+        val key = files.entries.joinToString { (name, sections) ->
+            val source = File(context.filesDir, name)
+            "$name:${source.lastModified()}:${source.length()}:$sections"
+        }
+        cached?.let { (previous, dir) ->
+            if (previous == key && files.keys.all { File(dir, it).length() > 0 }) return dir
+        }
         val directory = Files.createTempDirectory(context.cacheDir.toPath(), "xray-geo-").toFile()
         try {
             for ((name, sections) in files) {
@@ -26,11 +36,19 @@ internal object XrayGeoAssets {
                     }
                 }
             }
+            cached = key to directory
             return directory
         } catch (e: Exception) {
             directory.deleteRecursively()
             throw e
         }
+    }
+
+    // A prepared candidate and its rollback target may coexist during handover.
+    fun prune(context: Context, active: File?) {
+        context.cacheDir.listFiles()?.filter {
+            it.name.startsWith("xray-geo-") && it != active && it != cached?.second
+        }?.forEach { it.deleteRecursively() }
     }
 
     /** True if the geodata file is installed in filesDir or bundled in assets (same lookup as [prepare]). */

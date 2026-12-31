@@ -32,11 +32,13 @@ class SolaceWidgetProvider : AppWidgetProvider() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 updates.withLock {
-                    val server = ServerRepository(context).activeServer.first()
+                    val selected = ServerRepository(context).activeServer.first()
+                    val status = VpnStateHolder.status.value
+                    val server = status.connected ?: selected
                     val ping = ServerRepository.lastPing.value?.takeIf { (measured, _) ->
                         server != null && measured.id == server.id && measured.hasSameTunnelConfig(server)
                     }?.second
-                    updateAll(context, VpnStateHolder.state.value, server?.name, server?.protocol, ping)
+                    updateAll(context, status.state, server?.name, server?.protocol, ping)
                 }
             } finally {
                 pending.finish()
@@ -73,12 +75,13 @@ class SolaceWidgetProvider : AppWidgetProvider() {
 
         private fun views(context: Context, layout: Int, state: VpnState, serverName: String?, protocol: String?, ping: Long?): RemoteViews {
             val connected = state == VpnState.CONNECTED
-            val busy = state == VpnState.CONNECTING || state == VpnState.STOPPING
+            val busy = state.cancellable || state == VpnState.STOPPING
             val status = when (state) {
                 VpnState.CONNECTED -> R.string.widget_connected
                 VpnState.CONNECTING -> R.string.widget_connecting
                 VpnState.STOPPING -> R.string.widget_stopping
                 VpnState.DISCONNECTED -> R.string.widget_disconnected
+                else -> null
             }
             val foreground = context.getColor(when {
                 connected -> R.color.widget_on_primary_container
@@ -91,7 +94,7 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                     busy -> R.drawable.widget_container_busy
                     else -> R.drawable.widget_container
                 })
-                setTextViewText(R.id.widget_status, context.getString(status))
+                setTextViewText(R.id.widget_status, status?.let(context::getString) ?: state.label)
                 setTextViewText(R.id.widget_server, serverName ?: context.getString(R.string.widget_no_server))
                 val protocolLabel = protocol?.uppercase(java.util.Locale.ROOT)
                 setTextViewText(R.id.widget_protocol, when {
@@ -106,11 +109,11 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 setTextColor(R.id.widget_server, foreground)
                 setInt(R.id.widget_power, "setBackgroundResource", if (connected) R.drawable.widget_power_active else R.drawable.widget_power)
                 setContentDescription(R.id.widget_power, context.getString(
-                    if (connected || state == VpnState.CONNECTING) R.string.widget_turn_off else R.string.widget_turn_on,
+                    if (!state.idle) R.string.widget_turn_off else R.string.widget_turn_on,
                 ))
                 setBoolean(R.id.widget_power, "setEnabled", state != VpnState.STOPPING)
                 setTextViewText(R.id.widget_power, context.getString(
-                    if (connected || state == VpnState.CONNECTING) R.string.widget_turn_off else R.string.widget_turn_on,
+                    if (!state.idle) R.string.widget_turn_off else R.string.widget_turn_on,
                 ))
                 setTextColor(R.id.widget_power, context.getColor(if (connected) R.color.widget_on_primary_container else R.color.widget_on_primary))
                 setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(
@@ -119,7 +122,8 @@ class SolaceWidgetProvider : AppWidgetProvider() {
                 ))
                 setOnClickPendingIntent(R.id.widget_power, PendingIntent.getForegroundService(
                     context, 4100,
-                    Intent(context, V2NoxVpnService::class.java).setAction(V2NoxVpnService.ACTION_WIDGET_TOGGLE),
+                    Intent(context, V2NoxVpnService::class.java).setAction(
+                        if (state.idle) V2NoxVpnService.ACTION_START else V2NoxVpnService.ACTION_STOP),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ))
             }

@@ -149,6 +149,29 @@ class VpnTunnelConfigTest {
         assertEquals("proxy", xray.getJSONArray("outbounds").getJSONObject(0).getString("tag"))
     }
 
+    @Test fun explicitRulesBeatRegionalRoutesAndKeepDomainPrefixes() {
+        val xray = VpnTunnelConfig.create().xrayConfig(profile, routeRussiaDirect = true,
+            customDirectRules = "full:shop.ru,geosite:category-ru\n10.0.0.1",
+            customProxyRules = "domain:shop.ru\nregexp:^a{1,3}\\.ru$\ngeoip:ru,2001:db8::/32,203.0.113.1/24")
+        val rules = JSONObject(xray).getJSONObject("routing").getJSONArray("rules")
+        val custom = (5 until rules.length()).map(rules::getJSONObject)
+        assertEquals(listOf("direct", "direct", "proxy", "proxy", "direct"), custom.map { it.getString("outboundTag") })
+        assertEquals("geosite:category-ru", custom[0].getJSONArray("domain").getString(1))
+        assertEquals("10.0.0.1", custom[1].getJSONArray("ip").getString(0))
+        assertEquals("domain:shop.ru", custom[2].getJSONArray("domain").getString(0))
+        assertEquals(2, custom[2].getJSONArray("domain").length())
+        assertEquals(3, custom[3].getJSONArray("ip").length())
+        assertTrue(custom.last().getJSONArray("domain").getString(0).contains("ru"))
+    }
+
+    @Test fun rejectsBrokenNetworksBeforeNativeStart() {
+        for (bad in listOf("10.0.0.256", "2001:db8::/129", "1.2.3.4/-1", "abc::g")) {
+            org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+                VpnTunnelConfig.create().xrayConfig(profile, customProxyRules = bad)
+            }
+        }
+    }
+
     private fun normalize(value: Any?): Any? = when (value) {
         is JSONObject -> value.keys().asSequence().associateWith { normalize(value.get(it)) }
         is JSONArray -> (0 until value.length()).map { normalize(value.get(it)) }

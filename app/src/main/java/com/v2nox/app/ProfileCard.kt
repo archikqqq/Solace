@@ -60,7 +60,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.v2nox.app.ui.components.SegmentedListItem
-import com.v2nox.app.ui.components.frostedSurface
+import com.v2nox.app.ui.components.contentSurface
+import com.v2nox.app.ui.components.LocalSolaceHaze
+import com.v2nox.app.ui.components.modalGlass
 import com.v2nox.app.ui.components.segmentedItemShape
 import com.v2nox.app.ui.theme.SolaceStandardMotion
 
@@ -121,7 +123,7 @@ internal fun ProfileCard(
                 scaleX = scale
                 scaleY = scale
             }
-            .then(Modifier.frostedSurface(segmentedItemShape(index, count), container))
+            .then(Modifier.contentSurface(segmentedItemShape(index, count), container, selected))
             .semantics {
                 this.selected = selected
                 role = Role.RadioButton
@@ -188,7 +190,9 @@ internal fun ProfileCard(
                 initialValue = SheetValue.Hidden,
                 enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
             ),
-            containerColor = scheme.surfaceContainerHigh,
+            containerColor = if (LocalSolaceHaze.current == null) scheme.surfaceContainerHigh else Color.Transparent,
+            modifier = if (LocalSolaceHaze.current == null) Modifier else
+                Modifier.modalGlass(androidx.compose.material3.BottomSheetDefaults.ExpandedShape),
         ) {
             Column(
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),

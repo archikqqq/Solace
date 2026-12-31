@@ -82,7 +82,9 @@ internal class VpnTunnelConfig private constructor(
 
     private fun applyCustomRules(routing: JSONObject, outboundTag: String, raw: String) {
         val entries = raw.lineSequence()
-            .flatMap { it.split(',') }
+            .map(String::trim)
+            .filterNot { it.startsWith("#") }
+            .flatMap { if (it.startsWith("regexp:")) listOf(it) else it.split(',') }
             .map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .toList()
@@ -103,10 +105,33 @@ internal class VpnTunnelConfig private constructor(
     }
 
     private fun isIpOrCidrOrGeoIp(value: String): Boolean {
-        if (value.startsWith("geoip:", ignoreCase = true)) return true
+        if (value.startsWith("geoip:") || value.startsWith("ext-ip:")) {
+            require(value.substringAfter(':').isNotBlank())
+            return true
+        }
+        if (value.startsWith("regexp:")) {
+            require(value.length > "regexp:".length)
+            Regex(value.removePrefix("regexp:"))
+            return false
+        }
+        if (listOf("domain:", "full:", "geosite:", "keyword:", "ext:", "ext-domain:").any(value::startsWith)) {
+            require(value.substringAfter(':').isNotBlank())
+            return false
+        }
         val host = value.substringBefore('/')
-        val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
-        return ipv4.matches(host) || ':' in host
+        val ipv6 = ':' in host
+        if (!ipv6 && !host.matches(Regex("""\d+(\.\d+){3}"""))) {
+            require('/' !in value) { "Некорректная сеть" }
+            return false
+        }
+        // Never resolve a user rule via DNS.
+        require(if (ipv6) {
+            host.matches(Regex("[0-9A-Fa-f:.]+")) && runCatching { java.net.InetAddress.getByName(host) }.isSuccess
+        } else host.split('.').all { it.length <= 3 && it.toInt() <= 255 }) { "Некорректный IP" }
+        if ('/' in value) {
+            require((value.substringAfter('/').toIntOrNull() ?: -1) in 0..(if (ipv6) 128 else 32))
+        }
+        return true
     }
 
     fun hevConfig(): String = """
@@ -138,6 +163,29 @@ internal class VpnTunnelConfig private constructor(
 
         fun create(config: ServerConfig? = null): VpnTunnelConfig {
             val raw = config?.fullConfigJson?.let(::JSONObject)
+            val (host, user, pass) = credentials(raw)
+            val port = ServerSocket().use {
+                it.bind(InetSocketAddress(host, 0))
+                it.localPort
+            }
+            raw?.let { localInbound(it).put("port", port) }
+            return VpnTunnelConfig(LocalSocks(host, port, user, pass), raw)
+        }
+
+        fun validateRaw(raw: JSONObject) {
+            require(raw.getJSONArray("outbounds").length() > 0)
+            credentials(raw)
+            XrayGeoAssets.references(raw)
+        }
+
+        private fun credentials(raw: JSONObject?): Triple<String, String?, String?> {
+            // Some providers supply routing and outbounds but leave ingress to the client.
+            if (raw != null && !raw.has("inbounds")) {
+                val account = JSONObject().put("user", token()).put("pass", token())
+                raw.put("inbounds", JSONArray().put(JSONObject().put("protocol", "socks")
+                    .put("listen", LOOPBACK).put("tag", "tun-in").put("settings", JSONObject()
+                        .put("auth", "password").put("udp", true).put("accounts", JSONArray().put(account)))))
+            }
             val inbound = raw?.let(::localInbound)
             val host = inbound?.getString("listen") ?: LOOPBACK
             val settings = inbound?.optJSONObject("settings")
@@ -152,12 +200,7 @@ internal class VpnTunnelConfig private constructor(
             require(listOfNotNull(user, pass).all {
                 it.toByteArray(Charsets.UTF_8).size in 1..255 && it.none { c -> c.isISOControl() }
             }) { "Неподдерживаемые учётные данные SOCKS5" }
-            val port = ServerSocket().use {
-                it.bind(InetSocketAddress(host, 0))
-                it.localPort
-            }
-            inbound?.put("port", port)
-            return VpnTunnelConfig(LocalSocks(host, port, user, pass), raw)
+            return Triple(host, user, pass)
         }
 
         private fun localInbound(raw: JSONObject): JSONObject {
